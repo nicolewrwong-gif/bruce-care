@@ -56,15 +56,9 @@ li.item.hot span{color:var(--hl-ink)}
 #head h1{margin:0;font-size:30px;line-height:1.05;letter-spacing:-.035em}
 #head p{margin:6px 0 0;font-size:14px;line-height:1.35;color:var(--ink);opacity:.6}
 #avatar{width:130px;height:130px;border-radius:50%;box-shadow:0 0 0 4px #fff,0 0 0 5px var(--line),0 8px 24px rgba(0,0,0,.12);display:flex;align-items:center;justify-content:center;font-size:48px;flex:0 0 auto;background:var(--sun) center/cover no-repeat}
-#wtoday .big{font-size:24px}
-#wtoday .sum{margin:6px 0 0}
-#wtoday small{color:var(--sub);font-size:13px}
 .empty{color:var(--sub);font-size:14px;margin:0}
 .i svg{width:1.1em;height:1.1em;vertical-align:-.17em;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .big .i svg{width:.8em;height:.8em;stroke-width:1.75}
-.chips{display:flex;gap:8px;margin-bottom:4px}
-.chips button{padding:6px 16px;font-size:13px}
-.chips button.on{background:var(--accent);color:var(--on)}
 #rec h2{margin:28px 0 4px}
 .r{display:flex;justify-content:space-between;align-items:center;gap:10px;background:none;border:none;border-bottom:1px solid var(--line);border-radius:0;padding:14px 0;margin:0}
 .r small{display:block;color:var(--sub);font-size:13px}
@@ -81,16 +75,13 @@ li.item{flex-wrap:wrap}
 .tb{flex:0 0 100%;margin-top:12px}
 .tb .row{align-items:flex-end}
 .next .tb input{background:#fff}
-.rt td.ed{cursor:pointer}
 #ed{position:fixed;left:16px;right:16px;top:calc(env(safe-area-inset-top,0px) + 12px);max-width:408px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;display:none;z-index:6;box-shadow:0 12px 32px rgba(0,0,0,.12)}
 #ed.on{display:block}
 #ed p{margin:0 0 12px;font-weight:500}
 #ed .row{margin-top:14px}
 #ed .row>*{flex:0 0 auto}
-.rt small.qs{font-size:10.5px;color:#b5b5b5;line-height:1.3;margin-top:2px}
 .rt .i svg{width:1.3em;height:1.3em;stroke-width:2}
 li.item.late span{color:var(--err);font-weight:500}
-li.item.med{background:var(--sun);border-bottom:none;border-radius:16px;padding:16px;margin:0 0 8px}
 li.item.hot span.g{font-weight:500;color:var(--ink);white-space:nowrap;font-size:14px}
 #foot{margin:48px 0 0;padding-top:12px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--sub)}
 #foot span{min-width:0}
@@ -110,13 +101,6 @@ h2.sh{font-size:20px;font-weight:600;letter-spacing:-.03em;text-transform:none;c
 #health .card.mini input{padding:8px 10px;font-size:13px;border-radius:10px}
 #health .card.mini label{font-size:11px;margin-bottom:3px}
 #health .card.mini button.primary{padding:7px 14px;font-size:13px;background:var(--sun);color:var(--ink)}
-.mcard{margin:0 0 10px}
-.mcard .mh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:4px}
-.mcard .mh b{font-weight:500}
-.mcard .mh span{font-size:13px;color:var(--sub);text-align:right}
-.mcard .r{border-bottom-color:#e4e4e4}
-.mcard .r:last-child{border-bottom:none}
-.mcard .r.past b{color:var(--sub);font-weight:400}
 #toast{position:fixed;left:16px;right:16px;top:calc(env(safe-area-inset-top,0px) + 12px);max-width:408px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;display:none;z-index:5;box-shadow:0 12px 32px rgba(0,0,0,.12)}
 #toast.on{display:block}
 #toast p{margin:0}
@@ -128,7 +112,7 @@ h2.sh{font-size:20px;font-weight:600;letter-spacing:-.03em;text-transform:none;c
 .sum .big{margin:0}
 .sum span{color:var(--sub);font-size:14px}
 #wchart{background:var(--sun);border-radius:20px;padding:16px;margin-top:16px}
-#wchart svg,#wtoday svg{width:100%;height:auto;display:block;margin:12px 0 8px;color:var(--accent);overflow:visible}
+#wchart svg{width:100%;height:auto;display:block;margin:12px 0 8px;color:var(--accent);overflow:visible}
 .r button.quiet{padding:4px 6px}
 .r .g{display:flex;align-items:center;gap:4px}
 #health ul{gap:0}
@@ -442,7 +426,7 @@ ol.aids .n{flex:0 0 34px;height:34px;border-radius:50%;background:var(--accent);
   <a href="#emergency" id="tab4" class="em"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.2v.01"/></svg>Emergency</a>
 </nav>
 <script>
-var S={me:"",items:[],log:[]},fired={},flt="All",editNames=false;
+var S={me:"",items:[],log:[]},editNames=false;
 try{var raw=localStorage.getItem("dogcare2");if(raw)S=JSON.parse(raw)}catch(e){}
 var snoozed={};
 var VE={};
@@ -462,7 +446,7 @@ var ADD=[
 {id:7,grp:"Forthyron",slot:"PM",n:"Forthyron (PM)",type:"Medication",dose:"200 mcg, 1 pill",t:"20:00",s:"18:00",e:"22:00"},
 {id:8,n:"Flea, tick & worming chewable",type:"Medication",dose:"1 chewable",dom:15,t:"09:00",s:"00:00",e:"23:59"},
 {id:9,n:"Pentosan injection",type:"Medication",dose:"0.57 ml",rec:1,every:1,seed:"2026-10-06",t:"09:00",s:"00:00",e:"23:59"}];
-S.items=S.items.filter(function(x){return!/heartworm/i.test(x.n)&&x.type&&x.type!=="Meal"});
+S.items=S.items.filter(function(x){return ADD.some(function(d){return d.id===x.id})});
 ADD.forEach(function(d){if(!S.items.some(function(x){return x.id===d.id}))S.items.push(d)});
 ADD.forEach(function(d){S.items.forEach(function(x){if(x.id===d.id){if(d.rec){x.every=d.every;x.seed=d.seed}if(d.grp){x.grp=d.grp;x.slot=d.slot}if(d.dose)x.dose=d.dose}})});
 function $(i){return document.getElementById(i)}
@@ -470,7 +454,8 @@ function mins(t){var p=t.split(":");return +p[0]*60+ +p[1]}
 function hm(m){return("0"+Math.floor(m/60)).slice(-2)+":"+("0"+m%60).slice(-2)}
 function ymd(d){return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
 if(!S.log)S.log=[];
-S.log=S.log.filter(function(e){return e.type!=="Meal"});
+var LT={Medication:1,Symptom:1,Note:1};
+S.log=S.log.filter(function(e){return LT[e.type]});
 S.log.forEach(function(e){e.at=r15(e.at)});
 if(!S.weights)S.weights=[];
 if(!S.vet)S.vet=[];
@@ -485,9 +470,9 @@ if(S.ca.er===undefined)S.ca.er="37 Blackburn Rd, Mount Waverley VIC 3149";
 if(S.contacts.vet===undefined){S.contacts.vet="(03) 9547 7877";if(S.cn.vet===undefined)S.cn.vet="Waverley Gardens Veterinary Clinic"}
 if(S.contacts.er===undefined){S.contacts.er="(03) 9803 8122";if(S.cn.er===undefined)S.cn.er="Animal Emergency Centre Mt Waverley"}
 if(S.me===undefined)S.me="";
+persist();
 S.items.forEach(function(x){
   if(x.d){x.done=ymd(new Date());x.d=0}
-  if(!x.s){var m=mins(x.t||"08:00");x.s=hm(m);x.e=hm((m+720)%1440)}
 });
 var SY=null,dirty=true,syT=0,syBusy=false,syOk=0;
 function persist(){try{localStorage.setItem("dogcare2",JSON.stringify(S))}catch(e){}}
@@ -495,7 +480,6 @@ function save(){persist();dirty=true;if(SY){clearTimeout(syT);syT=setTimeout(syn
 function tk(p,k){return(p+k).replace(/[.$#\[\]\/]/g,"_")}
 function lkey(e){return e.n+"|"+e.at+"|"+(e.skipped?1:0)}
 function f(t){var p=t.split(":"),h=+p[0];return(h%12||12)+(p[1]==="00"?"":":"+p[1])+" "+(h<12?"AM":"PM")}
-function win(x){return f(x.s)+"–"+f(x.e)}
 function nm(){return"Bruce"}
 function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e}
 function ic(type){
@@ -516,12 +500,6 @@ function dd(s){var p=s.split("-");return new Date(+p[0],+p[1]-1,+p[2])}
 function sd(d){return d.toLocaleDateString([],{weekday:"short",day:"numeric",month:"short"})}
 function tstr(ts){var d=new Date(ts);return(ymd(d)===ymd(new Date())?"Today":sd(d))+" "+d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",hour12:true})}
 function lastLog(x){var n=x.n||x;return S.log.filter(function(l){return l.n===n&&!l.skipped})[0]}
-function setLast(x,v){
-  if(!v)return;var d=pd(v);
-  S.log.push({n:x.n,type:x.type,by:S.me,at:new Date(d.getFullYear(),d.getMonth(),d.getDate(),12).getTime()});
-  S.log.sort(function(a,b){return b.at-a.at});S.log=S.log.slice(0,4000);
-  if(!x.done||d>=dd(x.done))x.done=ymd(d);
-  save();render()}
 var QL=[{n:"Panadol 250 mg",type:"Medication",lab:"Panadol",ik:"Medication",note:"250 mg"},{n:"Lao sai (diarrhoea)",type:"Symptom",lab:"Lao sai",ik:"Poop"},{n:"Vomit",type:"Symptom",lab:"Vomit",ik:"Vomit"}],ql=null,qt=0;
 function r15(t){return Math.round(t/900000)*900000}
 function bdText(){
@@ -716,10 +694,7 @@ function renderMain(){
   function dk(e){var d=new Date(e.at);if(/\(PM\)/i.test(e.n)&&d.getHours()<5)d=new Date(d.getTime()-864e5);return iso(d)}
   function ft(ts){return new Date(ts).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",hour12:true})}
   function fc(ts){return ft(ts).replace(/\s?[ap]\.?m\.?/i,"")}
-  function isSp(e){return S.items.some(function(x){return(x.dom||x.rec)&&x.n===e.n})}
-  function isOther(e){return QL.some(function(q){return q.n===e.n})}
   function sec(t){var d=el("div","big",t);d.style.cssText="font-size:20px;margin:32px 0 8px";return d}
-  function dh(ts){return new Date(ts).toLocaleDateString([],{weekday:"long",month:"short",day:"numeric"})}
   var cols=[{g:"CBD oil",h:"AM",ty:"Medication",n:"CBD oil (AM)"},{g:"CBD oil",h:"PM",ty:"Medication",n:"CBD oil (PM)"},
     {g:"Forthyron",h:"AM",ty:"Medication",n:"Forthyron (AM)"},{g:"Forthyron",h:"PM",ty:"Medication",n:"Forthyron (PM)"}];
   unseedFri();
@@ -735,7 +710,7 @@ function renderMain(){
   for(var i=0;i<(RMORE?14:7);i++){(function(i){
     var k=iso(new Date(t0.getFullYear(),t0.getMonth(),t0.getDate()-i)),list=by[k]||[];
     var res=cols.map(function(c){
-      var es=list.filter(function(e){return e.type===c.ty&&(c.re?c.re.test(e.n):e.n===c.n)}),g=es.filter(function(e){return!e.skipped})[0];
+      var es=list.filter(function(e){return e.type===c.ty&&e.n===c.n}),g=es.filter(function(e){return!e.skipped})[0];
       return{c:c,g:g,sk:!g&&es.length>0}});
     var label=i===0?"Today":i===1?"Yesterday":sd(pd(k)),open1=!!RX[k],nts=dayNotes(list);
     var row=el("div","rgr");row.setAttribute("role","button");row.setAttribute("tabindex","0");row.setAttribute("aria-expanded",open1?"true":"false");
@@ -1155,7 +1130,7 @@ function renderAll(){
       nn.filter(function(n){return n.k==="note"}).forEach(function(n){dc.append(el("small","","Note: "+n.note))});
       tr.append(dc);
       ACOLS.forEach(function(c){
-        var es=list.filter(function(e){return e.type===c.ty&&(c.re?c.re.test(e.n):e.n===c.n)}),g=es.filter(function(e){return!e.skipped})[0];
+        var es=list.filter(function(e){return e.type===c.ty&&e.n===c.n}),g=es.filter(function(e){return!e.skipped})[0];
         tr.append(el("td",g?"":"sk",g?fc(g.at):es.length?"Skip":"\u2013"))});
       tb.append(tr);nn.filter(function(n){return n.extra}).forEach(function(n){var e=n.ent,xr=el("tr","xr"),xc=el("td","",xLabel(e)+" \u00b7 "+tf(e.at)+(e.note?" \u00b7 "+e.note:""));xc.colSpan=5;xr.append(xc);tb.append(xr)})});
     t.append(tb);return t}
@@ -1217,7 +1192,7 @@ function pack(nr){
 function merge(r){
   r=r&&typeof r==="object"?r:{};
   var del=Object.assign({},r.del||{},S.del||{}),seen={},log=[];
-  arr(r.log).concat(S.log).forEach(function(e){if(e.type==="Meal")return;var k=lkey(e);var tb=del[tk("l",k)];if(seen[k]||(tb&&!(e.ct>tb)))return;seen[k]=1;log.push(e)});
+  arr(r.log).concat(S.log).forEach(function(e){if(!LT[e.type])return;var k=lkey(e);var tb=del[tk("l",k)];if(seen[k]||(tb&&!(e.ct>tb)))return;seen[k]=1;log.push(e)});
   log.sort(function(a,b){return b.at-a.at});S.log=log.slice(0,4000);
   function un(a,b,p){var m={},o=[];arr(a).concat(b).forEach(function(e){if(del[tk(p,e.id)])return;var i=m[e.id];if(i===undefined){m[e.id]=o.length;o.push(e)}else if((e.u||0)>(o[i].u||0))o[i]=e});return o.sort(function(x,y){return x.id-y.id})}
   S.weights=un(r.weights,S.weights,"w");S.vet=un(r.vet,S.vet,"v");S.meds=un(r.meds,S.meds,"m");S.del=del;
