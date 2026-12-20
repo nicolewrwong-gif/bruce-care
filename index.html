@@ -507,7 +507,7 @@ function bdText(){
   if(n.getDate()<b.getDate())m--;if(m<0){y--;m+=12}
   var a=y>0?y+(y>1?" yrs":" yr")+(m?" "+m+" mo":""):m+" mo";
   return a}
-function qlog(q){qt=Date.now();ql={n:q.n,type:q.type,by:S.me,at:r15(qt)};S.log.unshift(ql);S.log=S.log.slice(0,4000);save();render()}
+function qlog(q){qt=Date.now();ql={n:q.n,type:q.type,by:S.me,at:r15(qt),ct:qt};S.log.unshift(ql);S.log=S.log.slice(0,4000);save();render()}
 function undoQ(){S.del[tk("l",lkey(ql))]=Date.now();S.log=S.log.filter(function(e){return e!==ql});ql=null;save();render()}
 function undoLast(x){
   var l=lastLog(x);if(!l)return;
@@ -530,14 +530,15 @@ function medSync(){
     it.ts=T;it.t=hm(m);it.s=hm((m+1200)%1440);it.e=hm((m+120)%1440);
   }
 }
+function domDue(x){var l=lastLog(x),n=new Date();if(!l)return new Date(n.getFullYear(),n.getMonth(),x.dom);var d=new Date(l.at);return new Date(d.getFullYear(),d.getMonth()+1,x.dom)}
 function recDue(x){var l=lastLog(x),b=l?new Date(l.at):x.seed?pd(x.seed):null;return b&&x.every?new Date(b.getFullYear(),b.getMonth()+x.every,b.getDate()):null}
 function lastTxt(x){var l=lastLog(x);return l?sd(new Date(l.at)):x.seed?sd(pd(x.seed)):"not recorded"}
 function open(x){
   if(x.rec){var rd=recDue(x);return!!rd&&new Date()>=rd&&x.done!==ymd(new Date())}
   if(x.grp&&x.dyn)return x.ts>0;
-  if(x.dom){var n=new Date();return n.getDate()>=x.dom&&!(x.done&&mk(x.done)===mk(ymd(n)))}
+  if(x.dom)return new Date()>=domDue(x);
   return x.done!==dayKey(x)}
-function nextDue(x){if(x.rec)return recDue(x);var n=new Date(),dn=x.done&&mk(x.done)===mk(ymd(n));return new Date(n.getFullYear(),n.getMonth()+(dn?1:0),x.dom)}
+function nextDue(x){return x.rec?recDue(x):domDue(x)}
 function lateMin(x){
   if(x.dyn){var d=Date.now()-x.ts;return d>0?Math.floor(d/6e4):0}
   if(x.grp&&x.t&&mins(x.s)<mins(x.e)){var d2=nowMin()-mins(x.e);return d2>0?d2:0}
@@ -545,11 +546,11 @@ function lateMin(x){
 function sub(x){
   var p=[x.dom?"Monthly":x.type==="Medication"?"":x.type];
   if(x.dose)p.push(x.dose);
-  if(x.dom||x.rec)p.push((x.dom?"due the "+x.dom+"th":"due now")+", last dose: "+lastTxt(x));
+  if(x.dom||x.rec)p.push((x.dom?"due "+sd(domDue(x)):"due now")+", last dose: "+lastTxt(x));
   else if(x.grp){var lm=lateMin(x);if(lm)p.push("Overdue "+dur(lm))}
   if(snoozed[x.id]>Date.now())p.push("Snoozed until "+new Date(snoozed[x.id]).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",hour12:true}));
   return p.filter(Boolean).join(" · ")}
-function msg(x){return x.note?x.note:x.rec?"Last injection "+lastTxt(x)+". Next one is due.":x.dom?"Monthly · due today · "+x.dose:x.dose||"Time to give"}
+function msg(x){return x.note?x.note:x.rec?"Last injection "+lastTxt(x)+". Next one is due.":x.dom?"Monthly · due "+sd(domDue(x))+" · "+x.dose:x.dose||"Time to give"}
 function mm(x){return x.type==="Medication"&&!x.dom&&!x.rec&&!!x.t}
 function medShow(x){
   if(x.dyn){var n=Date.now();return n>=x.ts-144e5}
@@ -564,29 +565,19 @@ function inWin(x){var n=nowMin(),s=mins(x.s),e=mins(x.e);return s<=e?(n>=s&&n<e)
 function until(x){if(inWin(x))return 0;var d=mins(x.s)-nowMin();if(d<=0)d+=1440;return d}
 function dur(d){return(d>=60?Math.floor(d/60)+" h ":"")+(d%60)+" min"}
 
-function complete(x){
-  x.booked=0;x.done=dayKey(x);
-  S.log.unshift({n:x.n,type:x.type,by:S.me,at:r15(Date.now())});
-  S.log=S.log.slice(0,4000);save();render();
-}
+function complete(x){completeAt(x,Date.now())}
 function skip(x){
+  var at=r15(x.dyn&&x.ts>0&&x.ts<Date.now()?x.ts:Date.now());
   x.booked=0;x.done=dayKey(x);
-  S.log.unshift({n:x.n,type:x.type,by:S.me,at:r15(Date.now()),skipped:1});
-  S.log=S.log.slice(0,4000);save();render();
+  S.log.push({n:x.n,type:x.type,by:S.me,at:at,ct:Date.now(),skipped:1});
+  srt();save();render();
 }
-function autoSkip(){
-  var ch=false;
-  var be=mins("14:00"),de=mins("03:00");
-  S.items.forEach(function(x){
-    if(!x.grp||!x.dyn||!(x.ts>0))return;
-    var isA=x.slot==="AM",ee=isA?be:de,d0=new Date(x.ts),c0=new Date(d0.getFullYear(),d0.getMonth(),d0.getDate(),Math.floor(ee/60),ee%60);
-    if(!isA&&c0.getTime()<=x.ts)c0=new Date(c0.getFullYear(),c0.getMonth(),c0.getDate()+1,Math.floor(ee/60),ee%60);
-    var cut=r15(c0.getTime()),
-      l=S.log.filter(function(e){return!e.skipped&&S.items.some(function(i){return i.grp===x.grp&&i.n===e.n})})[0];
-    if(Date.now()>=cut&&l&&cut>l.at){S.log.push({n:x.n,type:x.type,by:"auto",at:cut,skipped:1});ch=true}
-  });
-  if(ch){S.log.sort(function(a,b){return b.at-a.at});S.log=S.log.slice(0,4000);save();medSync()}
-}
+function dropStaleSkips(){
+  var giv={},ch=false;
+  S.log.forEach(function(e){if(!e.skipped&&e.type==="Medication")giv[e.n+"|"+ekey(e)]=1});
+  S.log=S.log.filter(function(e){
+    if(e.skipped&&e.by==="auto"&&giv[e.n+"|"+ekey(e)]){S.del[tk("l",lkey(e))]=Date.now();ch=true;return false}return true});
+  return ch}
 var tab=(location.hash||"").slice(1),lastTab=null;
 function view(){
   var ids={today:"today",record:"rec",health:"health",emergency:"emerg"},tabs={today:"tab1",record:"tab2",health:"tab3",emergency:"tab4"};
@@ -603,8 +594,8 @@ function view(){
 window.onhashchange=function(){tab=(location.hash||"").slice(1);view()};
 
 function renderMain(){
+  if(dropStaleSkips())persist();
   medSync();
-  autoSkip();
   applyMeds();
   var needName=!S.me||editNames,nbx=$("namebox");
   if(needName&&!nbx.classList.contains("on")){nbx.classList.add("on");setTimeout(function(){$("me").focus()},50)}
@@ -1076,7 +1067,7 @@ function openVetOverview(){
   });
   if(!any)row("None recorded","");
   sec("Last 24 hours");
-  var rec=S.log.filter(function(e){return e.type!=="Note"&&e.at>now-864e5&&e.at<=now+6e4}).sort(function(a,b){return b.at-a.at}).slice(0,40);
+  var rec=S.log.filter(function(e){return e.type!=="Note"&&e.at>now-864e5&&e.at<=now+9e5}).sort(function(a,b){return b.at-a.at}).slice(0,40);
   if(!rec.length)row("Nothing logged","");
   var gs=[],gm={};
   rec.forEach(function(e){var b=xBase(e),key=e.type+"|"+b;if(!gm[key]){gm[key]={b:b,type:e.type,es:[]};gs.push(gm[key])}gm[key].es.push(e)});
@@ -1107,7 +1098,7 @@ var ACOLS=[{h:"CBD AM",ty:"Medication",n:"CBD oil (AM)"},{h:"CBD PM",ty:"Medicat
 function renderAll(){
   var body=$("allbody");body.textContent="";
   var n=new Date(),days=30,first=new Date(n.getFullYear(),n.getMonth(),n.getDate()-days+1),start=first.getTime();
-  var inr=S.log.filter(function(e){return e.at>=start&&e.at<=Date.now()+6e4}),ents=inr.filter(function(e){return e.type!=="Note"});
+  var inr=S.log.filter(function(e){return e.at>=start&&e.at<=Date.now()+9e5}),ents=inr.filter(function(e){return e.type!=="Note"});
   var sk=ents.filter(function(e){return e.skipped}).length;
   var rng=first.toLocaleDateString([],{day:"numeric",month:"short",year:"numeric"})+" \u2013 "+n.toLocaleDateString([],{day:"numeric",month:"short",year:"numeric"});
   $("allsum").textContent=ents.length?ents.length+" entries · "+sk+" skipped · last "+"30 days":"Nothing logged in this period.";
@@ -1199,14 +1190,19 @@ function merge(r){
   var rd=r.done||{};
   S.items.forEach(function(x){
     if(x.rec||x.dom){var l=lastLog(x);x.done=l?ymd(new Date(l.at)):"";return}
-    var d=rd["i"+x.id];if(d&&(!x.done||pd(d)-pd(x.done)>0))x.done=d})}
+    var d=rd["i"+x.id];if(d&&(!x.done||pd(d)-pd(x.done)>0))x.done=d});
+  dropStaleSkips()}
+function differs(r){
+  var rl=arr(r.log),k={};rl.forEach(function(e){k[lkey(e)]=1});
+  function ids(a){return arr(a).map(function(e){return e.id}).sort().join()}
+  return rl.length!==S.log.length||S.log.some(function(e){return!k[lkey(e)]})||ids(r.weights)!==ids(S.weights)||ids(r.vet)!==ids(S.vet)||ids(r.meds)!==ids(S.meds)||Object.keys(r.del||{}).length!==Object.keys(S.del).length}
 function setSy(m){$("sysum").textContent=m;$("syedit").textContent=SY?"Edit":"Set up"}
 function syLabel(){return!SY?"Off — this device only":"Synced "+(Date.now()-syOk<60000?"just now":Math.round((Date.now()-syOk)/60000)+" min ago")}
 function sync(){
   var u=syUrl();if(!u||syBusy)return;syBusy=true;setSy("Syncing…");
   fetch(u,{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}).then(function(r){
     var before=JSON.stringify(pack(true));merge(r);var ch=before!==JSON.stringify(pack(true));persist();
-    if(dirty||!r||ch){dirty=false;return fetch(u,{method:"PUT",body:JSON.stringify(pack())}).then(function(p){if(!p.ok){dirty=true;throw new Error("HTTP "+p.status)}return ch})}
+    if(dirty||!r||ch||differs(r)){dirty=false;return fetch(u,{method:"PUT",body:JSON.stringify(pack())}).then(function(p){if(!p.ok){dirty=true;throw new Error("HTTP "+p.status)}return ch})}
     return ch}).then(function(ch){syOk=Date.now();setSy(syLabel());if(ch&&!Object.keys(VE).length)render()})
   .catch(function(e){setSy("Couldn’t sync ("+(e.message||"offline")+") — will retry")}).then(function(){syBusy=false})}
 $("syu").value=SY?SY.u:"";$("syc").value=SY?SY.c:"";
@@ -1366,7 +1362,7 @@ try{if(NATIVE)BW=(Capacitor.Plugins&&Capacitor.Plugins.BruceWidget)||Capacitor.r
 function widgetSync(){
   if(!BW)return;
   try{
-    var now=Date.now(),nd=new Date(),list=S.items.filter(function(x){return open(x)&&!x.rec&&!/pentosan/i.test(x.n||"")}).map(function(x){
+    var now=Date.now(),nd=new Date(),list=S.items.filter(function(x){return open(x)&&!x.rec&&!/pentosan/i.test(x.n||"")&&(!mm(x)||medShow(x))}).map(function(x){
       var due=0;
       if(x.grp&&x.dyn&&x.ts>0)due=x.ts;
       else if(!x.dom&&!x.rec&&x.t){var m=mins(x.t);due=new Date(nd.getFullYear(),nd.getMonth(),nd.getDate(),Math.floor(m/60),m%60).getTime()}
@@ -1384,7 +1380,7 @@ function widgetDrain(){
     var q=(r&&r.queue)||[],ch=false;
     q.forEach(function(e){
       var x=S.items.filter(function(i){return i.id===e.id})[0];
-      if(x&&open(x)){completeAt(x,Math.min(e.at||Date.now(),Date.now()));ch=true}});
+      if(x&&open(x)&&(!mm(x)||medShow(x))){completeAt(x,Math.min(e.at||Date.now(),Date.now()));ch=true}});
     bwSig="";widgetSync()
   }).catch(function(){})}
 if(BW){
@@ -1395,6 +1391,8 @@ if(BW){
 var TP={};
 function ekey(e){var d=new Date(e.at);if(/\(PM\)/i.test(e.n)&&d.getHours()<5)d=new Date(d.getTime()-864e5);return iso(d)}
 function srt(){S.log.sort(function(a,b){return b.at-a.at});S.log=S.log.slice(0,4000)}
+function isPM(x){return/\(PM\)/i.test(x.n||"")}
+function pmErr(x,h){return isPM(x)&&h>=5&&h<12?"An evening dose can be logged up to 5 AM the next morning.":""}
 function completeAt(x,ts){
   var at=r15(ts),ne={n:x.n,type:x.type,by:S.me,at:at,ct:Date.now()},k=ekey(ne);
   if(!x.dom&&!x.rec)S.log=S.log.filter(function(e){if(e.n===x.n&&e.skipped&&ekey(e)===k){S.del[tk("l",lkey(e))]=Date.now();return false}return true});
@@ -1407,14 +1405,17 @@ function completeAt(x,ts){
 function timePanel(x){
   var st=TP[x.id]||(TP[x.id]={}),p=el("div","tb"),r=el("div","row"),today=iso(new Date());
   var dw=el("div"),tw=el("div"),dI=el("input"),tI=el("input"),er=el("p","empty");
-  dI.type="date";dI.max=today;dI.value=st.d||today;dI.setAttribute("aria-label","Date given");
+  var pm=isPM(x),night=nowMin()<300?iso(new Date(Date.now()-864e5)):today;
+  dI.type="date";dI.max=today;dI.value=st.d||(pm?night:today);dI.setAttribute("aria-label",pm?"Evening of":"Date given");
   tI.type="time";tI.value=st.t||hm(nowMin());tI.setAttribute("aria-label","Time given");
   dI.oninput=function(){st.d=dI.value};tI.oninput=function(){st.t=tI.value};
-  dw.append(el("label","","Date given"),dI);tw.append(el("label","","Time given"),tI);
+  dw.append(el("label","",pm?"Evening of":"Date given"),dI);tw.append(el("label","","Time given"),tI);
   var sv=el("button","primary","Save");sv.style.flex="0 0 auto";
   er.style.cssText="color:var(--err);display:none;margin:8px 0 0";
   sv.onclick=function(){
-    var d=pd(dI.value||today),q=(tI.value||hm(nowMin())).split(":"),ts=new Date(d.getFullYear(),d.getMonth(),d.getDate(),+q[0],+q[1]).getTime();
+    var d=pd(dI.value||today),q=(tI.value||hm(nowMin())).split(":"),pe=pmErr(x,+q[0]);
+    if(pe){er.textContent=pe;er.style.display="block";return}
+    var ts=new Date(d.getFullYear(),d.getMonth(),d.getDate()+(pm&&+q[0]<5?1:0),+q[0],+q[1]).getTime();
     if(ts>Date.now()+6e4){er.textContent="That time is in the future.";er.style.display="block";return}
     delete TP[x.id];completeAt(x,ts)};
   r.append(dw,tw,sv);p.append(r,er);p.style.display=st.open?"":"none";return p}
@@ -1536,7 +1537,9 @@ function openEd(c,k){
     var ne=null;
     if(mode!=="remove"){
       var d=pd(k),q=tI.value.split(":"),h=+q[0];if(!tI.value){er.textContent="Pick a time.";er.style.display="block";return}
-      var at=new Date(d.getFullYear(),d.getMonth(),d.getDate(),h,+q[1]).getTime();
+      var pe=pmErr(it,h);if(pe){er.textContent=pe;er.style.display="block";return}
+      var at=new Date(d.getFullYear(),d.getMonth(),d.getDate()+(isPM(it)&&h<5?1:0),h,+q[1]).getTime();
+      if(at>Date.now()+6e4&&isPM(it)&&h<5&&k===iso(new Date())){k=iso(new Date(Date.now()-864e5));at-=864e5;es=S.log.filter(function(e){return e.n===nmI&&ekey(e)===k});cur=es.filter(function(e){return!e.skipped})[0]}
       if(at>Date.now()+6e4){er.textContent="That time is in the future.";er.style.display="block";return}
       ne={n:it.n,type:it.type,by:S.me,at:r15(at),ct:Date.now()};if(mode==="skip")ne.skipped=1;else if(cur&&cur.dd){ne.dd=1;if(cur.note)ne.note=cur.note}}
     var kept=false;
