@@ -1404,18 +1404,33 @@ function completeAt(x,ts){
   else if(k===iso(pd(dayKey(x))))x.done=dayKey(x);
   if(TP[x.id])TP[x.id].open=false;
   save();render()}
+/* typed time box: accepts 8:30 pm, 830p, 20:30, 2030, 8pm, 8.30 ... (PM doses: a bare 8:30 means 8:30 PM, 12:30 means 12:30 AM) */
+function parseT(v,pm){
+  var s=(v||"").toLowerCase().replace(/\s+/g,"").replace(/\./g,":"),m=/^(\d{1,2})(?::?(\d{2}))?(a|am|p|pm)?$/.exec(s);
+  if(!m)return"";var h=+m[1],mi=m[2]?+m[2]:0;if(mi>59)return"";
+  if(m[3]){if(h<1||h>12)return"";h=h%12+(m[3][0]==="p"?12:0)}
+  else{if(h>23)return"";if(pm&&h>=5&&h<12)h+=12;else if(pm&&h===12)h=0}
+  return hm(h*60+mi)}
+function tbox(init,pm){
+  var i=el("input"),ex=pm?"8:30 pm":"8:30 am",pv=el("small",""),w=el("div","");
+  i.type="text";i.autocomplete="off";i.setAttribute("autocapitalize","off");i.placeholder="e.g. "+ex;i.value=init?f(init).toLowerCase():"";
+  pv.style.cssText="display:block;font-size:12px;margin-top:4px;min-height:1.4em";
+  function up(){var v=i.value.trim(),t=parseT(v,pm);pv.textContent=v?(t?"= "+f(t):"Type a time like "+ex):"";pv.style.color=!v||t?"var(--sub)":"var(--err)"}
+  i.addEventListener("input",up);i.addEventListener("focus",function(){try{i.select()}catch(e){}});up();
+  i.hm=function(){return parseT(i.value,pm)};w.append(i,pv);i.wrap=w;return i}
 function timePanel(x){
   var st=TP[x.id]||(TP[x.id]={}),p=el("div","tb"),r=el("div","row"),today=iso(new Date());
   var dw=el("div"),tw=el("div"),dI=el("input"),tI=el("input"),er=el("p","empty");
   var pm=isPM(x),night=nowMin()<300?iso(new Date(Date.now()-864e5)):today;
   dI.type="date";dI.max=today;dI.value=st.d||(pm?night:today);dI.setAttribute("aria-label",pm?"Evening of":"Date given");
-  tI.type="time";tI.value=st.t||hm(nowMin());tI.setAttribute("aria-label","Time given");
-  dI.oninput=function(){st.d=dI.value};tI.oninput=function(){st.t=tI.value};
-  dw.append(el("label","",pm?"Evening of":"Date given"),dI);tw.append(el("label","","Time given"),tI);
+  tI=tbox(st.t||hm(nowMin()),pm);tI.setAttribute("aria-label","Time given");
+  dI.oninput=function(){st.d=dI.value};tI.oninput=function(){st.t=tI.hm()||st.t};
+  dw.append(el("label","",pm?"Evening of":"Date given"),dI);tw.append(el("label","","Time given"),tI.wrap);
   var sv=el("button","primary","Save");sv.style.flex="0 0 auto";
   er.style.cssText="color:var(--err);display:none;margin:8px 0 0";
   sv.onclick=function(){
-    var d=pd(dI.value||today),q=(tI.value||hm(nowMin())).split(":"),pe=pmErr(x,+q[0]);
+    if(!tI.hm()){er.textContent="Type a time like "+(pm?"8:30 pm":"8:30 am")+".";er.style.display="block";return}
+    var d=pd(dI.value||today),q=tI.hm().split(":"),pe=pmErr(x,+q[0]);
     if(pe){er.textContent=pe;er.style.display="block";return}
     var ts=new Date(d.getFullYear(),d.getMonth(),d.getDate()+(pm&&+q[0]<5?1:0),+q[0],+q[1]).getTime();
     if(ts>Date.now()+6e4){er.textContent="That time is in the future.";er.style.display="block";return}
@@ -1476,8 +1491,7 @@ function extraForm(k,label,ex){
   var oo=el("option","","Other\u2026");oo.value="__o";sel.append(oo);
   var oI=el("input");oI.type="text";oI.placeholder="Medicine name";oI.setAttribute("aria-label","Medicine name");oI.autocomplete="off";oI.style.marginTop="8px";
   if(xb){if(drugs.indexOf(xb)>=0)sel.value=xb;else{sel.value="__o";oI.value=xb}}else sel.value=drugs.indexOf("Forthyron")>=0?"Forthyron":(drugs[0]||"__o");
-  var isT=k===iso(new Date()),tI=el("input");tI.type="time";tI.setAttribute("aria-label","Time given");
-  if(ex){var d0=new Date(ex.at);tI.value=hm(d0.getHours()*60+d0.getMinutes())}else tI.value=isT?hm(nowMin()):"12:00";
+  var isT=k===iso(new Date()),d0=ex?new Date(ex.at):null,tI=tbox(ex?hm(d0.getHours()*60+d0.getMinutes()):isT?hm(nowMin()):"12:00",false);tI.setAttribute("aria-label","Time given");
   var nI=el("input");nI.type="text";nI.value=ex&&ex.note?ex.note:"";nI.setAttribute("aria-label","Note (optional)");
   var mw=el("div");mw.append(el("label","","Medicine"),sel,oI);
   function sy(){oI.style.display=sel.value==="__o"?"":"none";nI.placeholder="e.g. accidental"}
@@ -1486,9 +1500,9 @@ function extraForm(k,label,ex){
   function done(){ed.classList.remove("on");save();render()}
   var sv=el("button","primary","Save"),rm=el("button","quiet","Remove"),cn=el("button","quiet","Cancel");
   sv.onclick=function(){
-    if(!tI.value){er.textContent="Pick a time.";er.style.display="block";return}
+    if(!tI.hm()){er.textContent="Type a time like 8:30 am.";er.style.display="block";return}
     var nm0=sel.value==="__o"?oI.value.replace(/[()]/g,"").trim():sel.value;if(!nm0){er.textContent="Enter the medicine name.";er.style.display="block";return}
-    var d=pd(k),q=tI.value.split(":"),at=new Date(d.getFullYear(),d.getMonth(),d.getDate(),+q[0],+q[1]).getTime();
+    var d=pd(k),q=tI.hm().split(":"),at=new Date(d.getFullYear(),d.getMonth(),d.getDate(),+q[0],+q[1]).getTime();
     if(at>Date.now()+6e4){er.textContent="That time is in the future.";er.style.display="block";return}
     var ne={n:nm0+" (extra)",type:"Medication",by:S.me,at:r15(at),ct:Date.now()+1,x:1,dd:1};
     if(nI.value.trim())ne.note=nI.value.trim();
@@ -1498,7 +1512,7 @@ function extraForm(k,label,ex){
   cn.onclick=function(){ed.classList.remove("on")};
   var r=el("div","row");r.append(sv);if(ex)r.append(rm);r.append(cn);
   var w=el("div"),lb=function(t){var l=el("label","",t);l.style.marginTop="10px";return l};
-  w.append(mw,lb("Time given"),tI,lb("Note (optional)"),nI);
+  w.append(mw,lb("Time given"),tI.wrap,lb("Note (optional)"),nI);
   ed.append(el("p","","Extra medication "+String.fromCharCode(183)+" "+label),w,r,er);ed.classList.add("on")}
 function noteForm(k,label){
   var ed=$("ed");ed.textContent="";
@@ -1563,13 +1577,13 @@ function openEd(c,k){
   var ed=$("ed"),nmI=c.n,it=S.items.filter(function(x){return x.n===nmI})[0];
   if(!it)return;
   var es=S.log.filter(function(e){return e.n===nmI&&ekey(e)===k}),cur=es.filter(function(e){return!e.skipped})[0],isT=k===iso(new Date());
-  var tI=el("input");tI.type="time";tI.setAttribute("aria-label","Time given");
-  if(cur){var cd=new Date(cur.at);tI.value=hm(cd.getHours()*60+cd.getMinutes())}else tI.value=isT&&mins(it.s)>nowMin()?hm(nowMin()):hm(mins(it.t||it.s));
+  var cd=cur?new Date(cur.at):null,tI=tbox(cur?hm(cd.getHours()*60+cd.getMinutes()):isT&&mins(it.s)>nowMin()?hm(nowMin()):hm(mins(it.t||it.s)),isPM(it));tI.setAttribute("aria-label","Time given");
   var er=el("p","empty");er.style.cssText="color:var(--err);display:none;margin:8px 0 0;font-weight:400";
   function apply(mode){
     var ne=null;
     if(mode!=="remove"){
-      var d=pd(k),q=tI.value.split(":"),h=+q[0];if(!tI.value){er.textContent="Pick a time.";er.style.display="block";return}
+      if(!tI.hm()){er.textContent="Type a time like "+(isPM(it)?"8:30 pm":"8:30 am")+".";er.style.display="block";return}
+      var d=pd(k),q=tI.hm().split(":"),h=+q[0];
       var pe=pmErr(it,h);if(pe){er.textContent=pe;er.style.display="block";return}
       var at=new Date(d.getFullYear(),d.getMonth(),d.getDate()+(isPM(it)&&h<5?1:0),h,+q[1]).getTime();
       if(at>Date.now()+6e4&&isPM(it)&&h<5&&k===iso(new Date())){k=iso(new Date(Date.now()-864e5));at-=864e5;es=S.log.filter(function(e){return e.n===nmI&&ekey(e)===k});cur=es.filter(function(e){return!e.skipped})[0]}
@@ -1585,7 +1599,7 @@ function openEd(c,k){
   var r=el("div","row"),sv=el("button","primary","Save"),sk=el("button","","Mark skipped"),rm=el("button","quiet","Remove"),cn=el("button","quiet","Cancel");
   sv.onclick=function(){apply("done")};sk.onclick=function(){apply("skip")};rm.onclick=function(){apply("remove")};cn.onclick=function(){ed.classList.remove("on")};
   r.append(sv,sk);if(es.length)r.append(rm);r.append(cn);
-  var w=el("div");w.append(el("label","","Time given"),tI);
+  var w=el("div");w.append(el("label","","Time given"),tI.wrap);
   ed.append(el("p","",nmI+" · "+(isT?"Today":sd(pd(k)))),w,r,er);ed.classList.add("on")}
 setInterval(function(){
   var k=hm(nowMin());medSync();
