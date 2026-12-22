@@ -751,6 +751,8 @@ function renderMain(){
   lg.style.flexWrap="wrap";lg.append(el("span","","* Quick log, double dose or note"));card.append(lg);rc.append(card);
   var va=el("button","quiet","View all entries");va.type="button";va.style.cssText="display:block;margin:6px 0 0;padding:8px 0;font-size:13px;color:var(--sub);text-decoration:underline;text-underline-offset:3px";
   va.onclick=openAll;rc.append(va);
+  var rs=el("button","quiet","Reset daily record");rs.type="button";rs.style.cssText="display:block;margin:0;padding:8px 0;font-size:13px;color:var(--err);text-decoration:underline;text-underline-offset:3px";
+  rs.onclick=resetForm;rc.append(rs);
 
   rc.append(sec("Worming and injections"));
   var t2=el("table","rt w"),h3=el("tr","");
@@ -1227,7 +1229,7 @@ if("serviceWorker" in navigator&&/^https?:/.test(location.protocol)&&!(window.Ca
 
 
 /* ---- native Android reminders (Capacitor Local Notifications) ---- */
-var LN=null,NATIVE=false,nsSig="",nsBusy=false,CH="reminders";
+var LN=null,NATIVE=false,nsSig="",nsBusy=false,nsAgain=false,CH="reminders";
 try{NATIVE=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
   if(NATIVE)LN=(Capacitor.Plugins&&Capacitor.Plugins.LocalNotifications)||Capacitor.registerPlugin("LocalNotifications")}catch(e){}
 function plan(){
@@ -1236,27 +1238,26 @@ function plan(){
   function nxt(t){var a=at(0,t);return a>now?a:at(1,t)}
   function hm(ts){var d=new Date(ts);return f(("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2))}
   function ob(x,lt,t,l){return lt+" · was due "+t+(l||(x.dose?" · "+x.dose:""))}
-  function lateLbl(m){m=Math.max(1,Math.round(m));return(m>=60?Math.round(m/60)+(Math.round(m/60)===1?" hour":" hours"):m+" min")+" late"}
+  function lateLbl(m){m=Math.max(1,Math.round(m));if(m>=2880)return Math.floor(m/1440)+" days late";return(m>=60?Math.round(m/60)+(Math.round(m/60)===1?" hour":" hours"):m+" min")+" late"}
   function add(x,w,body,act,end,ttl,bt,cc){if(w>now&&w<now+45*864e5){var c=cc||(cnt[x.id]=Math.min((cnt[x.id]||0)+1,99));out.push({at:w,id:x.id,nid:2000+x.id*100+c,title:ttl||(x.rec?"Book Pentosan appointment":"OVERDUE: "+x.n),body:body,act:act!==false,end:end||0,typ:x.rec?"BOOK":bt?"BUNDLE":"DUE"})}}
+  /* sticky reminder at the due time, then every hour until it is done (next 24 hours; rescheduled whenever the app opens) */
+  function hourly(x,due,ttl,body,bt){
+    var k0=Math.max(0,Math.ceil((now-due)/H));
+    for(var k=k0;k<k0+24;k++){var w=due+k*H;if(w<=now)continue;
+      add(x,w,k?lateLbl(k*60)+" \u00b7 was due "+hm(due)+" \u00b7 "+body:"Due now \u00b7 "+body,true,0,(k?"OVERDUE: ":"")+ttl,bt,(k%99)+1)}}
   S.items.forEach(function(x){
-    if(x.dom||x.rec){
-      if(x.rec&&x.booked)return;var due=x.rec?recDue(x):nextDue(x);if(!due)return;
-      var T=new Date(due.getFullYear(),due.getMonth(),due.getDate(),Math.floor(mins(x.t)/60),mins(x.t)%60).getTime();
-      if(T<=now&&open(x)){var n1=nxt(x.t);add(x,n1,msg(x));add(x,n1+864e5,msg(x))}
+    if(x.dom){
+      var dd0=domDue(x),T=new Date(dd0.getFullYear(),dd0.getMonth(),dd0.getDate(),Math.floor(mins(x.t)/60),mins(x.t)%60).getTime();
+      hourly(x,T,x.n,x.dose||"");
+    }else if(x.rec){
+      if(x.booked)return;var due=recDue(x);if(!due)return;
+      var T=new Date(due.getFullYear(),due.getMonth(),due.getDate(),Math.floor(mins(x.t)/60),mins(x.t)%60).getTime(),n1=T>now?T:nxt(x.t);
+      add(x,n1,msg(x));add(x,n1+864e5,msg(x))
     }else if(x.grp){
-      if(x.dyn){
-        if(!(x.ts>0))return;
-        [x.ts+2*H,x.ts+3*H].forEach(function(w,i){add(x,w,ob(x,lateLbl(i?180:120),hm(x.ts)),true,0,"OVERDUE: "+x.n)});
-        if(open(x)&&x.ts+3*H<=now)add(x,Math.ceil(now/H)*H,ob(x,lateLbl((Math.ceil(now/H)*H-x.ts)/6e4),hm(x.ts)),true,0,"OVERDUE: "+x.n);
-      }else{
-        var bd=medBundle(x),lt=lateLbl(((mins(x.e)-mins(x.t))+1440)%1440);
-        if(bd){
-          if(bd.items[0]!==x)return;
-          [0,1,2].forEach(function(d){var lst=d===0?bd.items.filter(open):bd.items;if(lst.length)add(x,at(d,x.e),lt+" · was due "+f(x.t)+" · "+bundleBody(lst),true,0,"OVERDUE: "+bd.title,1,d+1)});
-        }else{
-          [0,1,2].forEach(function(d){if(d===0&&!open(x))return;add(x,at(d,x.e),ob(x,lt,f(x.t)),true,0,"OVERDUE: "+x.n,0,d+1)});
-        }
-      }
+      var bd=medBundle(x);if(bd&&bd.items[0]!==x)return;
+      var lst=bd?bd.items:[x],ttl=bd?bd.title:x.n,body=bd?bundleBody(lst):(x.dose||"");
+      if(x.dyn){if(x.ts>0)hourly(x,x.ts,ttl,body,bd?1:0)}
+      else{var td=at(0,x.t);hourly(x,lst.some(open)&&td<=now?td:nxt(x.t),ttl,body,bd?1:0)}
     }
   });
   /* day before a vet visit, 9:00 */
@@ -1278,8 +1279,9 @@ function plan(){
   out.forEach(function(p){if(p.end&&p.end>p.at){var m=Math.max(p.end-p.at,6e4);p.to=p.to?Math.min(p.to,m):m}});
   return out}
 function medBundle(x){
-  if(!x.grp||x.dyn||!x.t||x.type!=="Medication")return null;
-  var its=S.items.filter(function(i){return i.grp&&!i.dyn&&i.type==="Medication"&&i.slot===x.slot&&i.t===x.t}).sort(function(a,b){return a.id-b.id});
+  if(!x.grp||!x.t||x.type!=="Medication")return null;
+  var its=x.dyn?(x.ts>0?S.items.filter(function(i){return i.grp&&i.dyn&&i.type==="Medication"&&i.ts===x.ts&&i.slot===x.slot}):[]):S.items.filter(function(i){return i.grp&&!i.dyn&&i.type==="Medication"&&i.slot===x.slot&&i.t===x.t});
+  its.sort(function(a,b){return a.id-b.id});
   if(its.length<2)return null;
   return{items:its,title:x.slot==="PM"?"Evening meds":x.slot==="AM"?"Morning meds":"Meds"}}
 function bundleBody(l){return l.map(function(i){return(i.grp||i.n)+(i.dose?" "+i.dose:"")}).join(" · ")}
@@ -1288,8 +1290,8 @@ function itemOfId(i){
   var xid=i>=2000&&i<500000?Math.floor((i-2000)/100):(i>=1000&&i<2000?i-1000:null);
   return xid==null?null:(S.items.filter(function(x){return x.id===xid})[0]||false)}
 function nativeSync(){
-  if(!LN||nsBusy)return;
-  var pl=plan().slice(0,60),sig=JSON.stringify([pl.map(function(p){return[p.at,p.id,p.body]}),S.items.filter(open).map(function(x){return x.id})]);
+  if(!LN)return;if(nsBusy){nsAgain=true;return}
+  var pl=plan().slice(0,150),sig=JSON.stringify([pl.map(function(p){return[p.at,p.id,p.body]}),S.items.filter(open).map(function(x){return x.id})]);
   if(sig===nsSig)return;
   nsBusy=true;
   LN.getPending().then(function(r){
@@ -1306,7 +1308,7 @@ function nativeSync(){
     return LN.getDeliveredNotifications().then(function(r){
       var rm=(r.notifications||[]).filter(function(n){var x=itemOfId(+n.id);return x===false||(x&&!openN(x))}).map(function(n){return{id:n.id}});
       return rm.length?LN.removeDeliveredNotifications({notifications:rm}):0})})
-  .then(function(){nsSig=sig}).catch(function(){}).then(function(){nsBusy=false})}
+  .then(function(){nsSig=sig}).catch(function(){}).then(function(){nsBusy=false;if(nsAgain){nsAgain=false;nativeSync()}})}
 function snoozeNative(x,m){
   if(!LN)return;
   var bd=medBundle(x),ti=x.rec?"Book Pentosan appointment":"OVERDUE: "+(bd?bd.title:x.n),bo=bd?"Snoozed · "+bundleBody(bd.items.filter(open)):(x.rec?msg(x):"Snoozed · "+msg(x));
@@ -1526,6 +1528,37 @@ function unseedFri(){
     S.log.push({n:e.n,type:e.type,by:e.by||S.me||"",at:e.at,ct:Date.now()+1,skipped:e.skipped?1:undefined});ch=true});
   if(ch){srt();save()}}
 
+/* ---- reset the daily medication record, keeping the entries the user picks ---- */
+function isDaily(e){return ACOLS.some(function(c){return c.n===e.n})}
+function resetForm(){
+  var ed=$("ed");ed.textContent="";
+  var all=S.log.filter(isDaily),latest=all.slice(0,3),keep={};
+  latest.forEach(function(e,i){keep[i]=true});
+  var list=el("div","");list.style.cssText="display:flex;flex-direction:column;gap:6px;margin:0 0 12px";
+  var info=el("p","empty");info.style.cssText="font-weight:400;font-size:13px;margin:0 0 12px";
+  var go=el("button","primary"),cn=el("button","quiet","Cancel");
+  function upd(){
+    var n=all.length-latest.filter(function(e,i){return keep[i]}).length;
+    info.textContent=n?"The other "+n+" CBD oil and Forthyron "+(n===1?"entry":"entries")+" will be deleted on every synced phone. Extras, notes, quick logs, worming and injections are kept. This can’t be undone.":"Nothing will be deleted.";
+    go.textContent=n?"Delete "+n+(n===1?" entry":" entries"):"Nothing to delete";go.disabled=!n}
+  if(!latest.length)list.append(el("p","empty","No daily medication entries yet."));
+  latest.forEach(function(e,i){
+    var lb=el("label","");lb.style.cssText="display:flex;align-items:center;gap:10px;font-size:14px;color:var(--ink);margin:0;padding:10px 12px;background:var(--sun);border-radius:12px;cursor:pointer";
+    var cb=el("input");cb.type="checkbox";cb.checked=true;cb.style.cssText="width:20px;height:20px;flex:0 0 auto;accent-color:var(--accent)";
+    cb.onchange=function(){keep[i]=cb.checked;upd()};
+    var t=el("span","");t.append(document.createTextNode(e.n),el("small","",(e.skipped?"Skipped":"Given")+" \u00b7 "+sd(new Date(e.at))+" "+tf(e.at)+(e.by&&e.by!=="auto"?" \u00b7 "+e.by:e.by==="auto"?" \u00b7 automatic":"")));
+    t.lastChild.style.cssText="display:block;color:var(--sub);font-size:12px";
+    lb.append(cb,t);list.append(lb)});
+  go.onclick=function(){
+    var ks=latest.filter(function(e,i){return keep[i]}),now=Date.now();
+    S.log=S.log.filter(function(e){if(!isDaily(e)||ks.indexOf(e)>=0)return true;S.del[tk("l",lkey(e))]=now;return false});
+    S.items.forEach(function(x){if(x.grp)x.done=""});
+    RX={};ed.classList.remove("on");save();render()};
+  cn.onclick=function(){ed.classList.remove("on")};
+  var r=el("div","row");r.append(go,cn);upd();
+  ed.append(el("p","","Reset daily record"),el("p","empty","Tick the entries to keep."),list,info,r);
+  ed.lastChild.previousSibling.previousSibling.previousSibling.style.cssText="font-weight:400;font-size:13px;margin:-6px 0 10px";
+  ed.classList.add("on")}
 function openEd(c,k){
   var ed=$("ed"),nmI=c.n,it=S.items.filter(function(x){return x.n===nmI})[0];
   if(!it)return;
