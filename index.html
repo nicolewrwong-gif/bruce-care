@@ -1364,7 +1364,7 @@ try{if(NATIVE)BW=(Capacitor.Plugins&&Capacitor.Plugins.BruceWidget)||Capacitor.r
 function widgetSync(){
   if(!BW)return;
   try{
-    var now=Date.now(),nd=new Date(),list=S.items.filter(function(x){return open(x)&&!x.rec&&!/pentosan/i.test(x.n||"")&&(!mm(x)||medShow(x))}).map(function(x){
+    var now=Date.now(),nd=new Date(),list=S.items.filter(function(x){return open(x)&&!x.rec&&!/pentosan/i.test(x.n||"")}).map(function(x){
       var due=0;
       if(x.grp&&x.dyn&&x.ts>0)due=x.ts;
       else if(!x.dom&&!x.rec&&x.t){var m=mins(x.t);due=new Date(nd.getFullYear(),nd.getMonth(),nd.getDate(),Math.floor(m/60),m%60).getTime()}
@@ -1372,6 +1372,7 @@ function widgetSync(){
       var bd0=null;try{bd0=medBundle(x)}catch(e){}
       o.ck=(x.grp&&!x.dyn&&!x.dom&&!x.rec)?1:99;o.own=bd0?bd0.items[0].id:x.id;
       if(due>0){o.due=due;if(x.dose)o.dz=x.dose}
+      if(x.dyn&&x.ts>0&&x.ts-144e5>now)o.av=x.ts-144e5;
       return{o:o,k:due||now}}).sort(function(a,b){return a.k-b.k}).slice(0,5).map(function(r){return r.o});
     var sig=JSON.stringify(list);if(sig===bwSig)return;bwSig=sig;
     BW.update({title:nm(),items:list}).catch(function(){bwSig=""})
@@ -1383,7 +1384,7 @@ function widgetDrain(){
     q.forEach(function(e){
       var x=S.items.filter(function(i){return i.id===e.id})[0];
       if(x&&open(x)&&(!mm(x)||medShow(x))){completeAt(x,Math.min(e.at||Date.now(),Date.now()));ch=true}});
-    bwSig="";widgetSync()
+    bwSig="";widgetSync();if(q.length){nsSig="";nativeSync()}
   }).catch(function(){})}
 if(BW){
   widgetDrain();

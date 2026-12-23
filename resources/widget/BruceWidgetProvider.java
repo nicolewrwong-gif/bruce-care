@@ -69,6 +69,9 @@ public class BruceWidgetProvider extends AppWidgetProvider {
                     if (o.optInt("id", -1) == itemId) target = o;
                     else keep.put(o);
                 }
+                if (target != null && target.optLong("av", 0) > System.currentTimeMillis()) {
+                    return; // not due yet: the Done button is hidden, ignore a stray tap
+                }
                 if (target != null) {
                     owner = target.optInt("own", itemId);
                     ck = target.optInt("ck", 99);
@@ -149,12 +152,18 @@ public class BruceWidgetProvider extends AppWidgetProvider {
             long due = o.optLong("due", 0);
             String sub = o.optString("s", "");
             boolean od = o.optBoolean("od", false);
+            long av = o.optLong("av", 0);
+            boolean early = av > now;
             if (due > 0) {
                 od = now >= due;
                 String t = DateFormat.getTimeFormat(c).format(new Date(due));
                 String dz = o.optString("dz", "");
-                sub = (od ? "Overdue, was due " : "Give by ") + t + (dz.isEmpty() ? "" : " · " + dz);
+                String when = early ? (isTomorrow(due, now) ? "Next: tomorrow " : "Next: ") + t
+                                    : (od ? "Overdue, was due " : "Give by ") + t;
+                sub = when + (dz.isEmpty() ? "" : " · " + dz);
             }
+            // Before a dose can be given, show it without a Done button
+            v.setViewVisibility(BTN[i], early ? View.INVISIBLE : View.VISIBLE);
             v.setViewVisibility(ROW[i], View.VISIBLE);
             v.setTextViewText(NAME[i], o.optString("n", ""));
             v.setTextViewText(SUB[i], sub);
@@ -174,6 +183,13 @@ public class BruceWidgetProvider extends AppWidgetProvider {
         m.updateAppWidget(widgetId, v);
     }
 
+    static boolean isTomorrow(long due, long now) {
+        java.util.Calendar a = java.util.Calendar.getInstance(), b = java.util.Calendar.getInstance();
+        a.setTimeInMillis(now); b.setTimeInMillis(due);
+        return a.get(java.util.Calendar.YEAR) != b.get(java.util.Calendar.YEAR)
+            || a.get(java.util.Calendar.DAY_OF_YEAR) != b.get(java.util.Calendar.DAY_OF_YEAR);
+    }
+
     // Redraw at the next due time so "Give by" flips to "Overdue" with the app closed.
     static void scheduleTick(Context c, JSONArray items, long now) {
         try {
@@ -181,7 +197,9 @@ public class BruceWidgetProvider extends AppWidgetProvider {
             for (int i = 0; i < Math.min(items.length(), ROW.length); i++) {
                 JSONObject o = items.optJSONObject(i);
                 long due = o == null ? 0 : o.optLong("due", 0);
+                long av = o == null ? 0 : o.optLong("av", 0);
                 if (due > now && due < next) next = due;
+                if (av > now && av < next) next = av;
             }
             AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
             Intent t = new Intent(c, BruceWidgetProvider.class).setAction(ACTION_TICK);
