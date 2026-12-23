@@ -158,7 +158,8 @@ public class BruceWidgetProvider extends AppWidgetProvider {
                 od = now >= due;
                 String t = DateFormat.getTimeFormat(c).format(new Date(due));
                 String dz = o.optString("dz", "");
-                String when = early ? (isTomorrow(due, now) ? "Next: tomorrow " : "Next: ") + t
+                String from = DateFormat.getTimeFormat(c).format(new Date(av));
+                String when = early ? (isTomorrow(av, now) ? "From tomorrow " : "From ") + from
                                     : (od ? "Overdue, was due " : "Give by ") + t;
                 sub = when + (dz.isEmpty() ? "" : " · " + dz);
             }
