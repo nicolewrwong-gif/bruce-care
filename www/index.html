@@ -530,8 +530,9 @@ function medSync(){
     it.ts=T;it.t=hm(m);it.s=hm((m+1200)%1440);it.e=hm((m+120)%1440);
   }
 }
-function domDue(x){var l=lastLog(x),n=new Date();if(!l)return new Date(n.getFullYear(),n.getMonth(),x.dom);var d=new Date(l.at);return new Date(d.getFullYear(),d.getMonth()+1,x.dom)}
-function recDue(x){var l=lastLog(x),b=l?new Date(l.at):x.seed?pd(x.seed):null;return b&&x.every?new Date(b.getFullYear(),b.getMonth()+x.every,b.getDate()):null}
+function lastAny(x){return S.log.filter(function(e){return e.n===x.n})[0]}
+function domDue(x){var l=lastAny(x),n=new Date();if(!l)return new Date(n.getFullYear(),n.getMonth(),x.dom);var d=new Date(l.at);return new Date(d.getFullYear(),d.getMonth()+1,x.dom)}
+function recDue(x){var l=lastAny(x),b=l?new Date(l.at):x.seed?pd(x.seed):null;return b&&x.every?new Date(b.getFullYear(),b.getMonth()+x.every,b.getDate()):null}
 function lastTxt(x){var l=lastLog(x);return l?sd(new Date(l.at)):x.seed?sd(pd(x.seed)):"not recorded"}
 function open(x){
   if(x.rec){var rd=recDue(x);return!!rd&&new Date()>=rd&&x.done!==ymd(new Date())}
@@ -566,7 +567,17 @@ function until(x){if(inWin(x))return 0;var d=mins(x.s)-nowMin();if(d<=0)d+=1440;
 function dur(d){return(d>=60?Math.floor(d/60)+" h ":"")+(d%60)+" min"}
 
 function complete(x){completeAt(x,Date.now())}
+function skipDue(x){
+  var d=nextDue(x);if(!d)return;
+  var at=new Date(d.getFullYear(),d.getMonth(),d.getDate(),9).getTime();if(at<Date.now())at=r15(Date.now());
+  S.log.push({n:x.n,type:x.type,by:S.me,at:at,ct:Date.now(),skipped:1});
+  x.booked=0;srt();save();render()}
+function undoAny(x){
+  var l=lastAny(x);if(!l)return;
+  S.del[tk("l",lkey(l))]=Date.now();S.log=S.log.filter(function(e){return e!==l});x.booked=0;
+  var p=lastLog(x);x.done=p?ymd(new Date(p.at)):"";save();render()}
 function skip(x){
+  if(x.dom||x.rec)return skipDue(x);
   var at=r15(x.dyn&&x.ts>0&&x.ts<Date.now()?x.ts:Date.now());
   x.booked=0;x.done=dayKey(x);
   S.log.push({n:x.n,type:x.type,by:S.me,at:at,ct:Date.now(),skipped:1});
@@ -664,20 +675,20 @@ function renderMain(){
     var row=el("div","r"),a=el("div","");
     a.append(document.createTextNode(x.n),el("small","","Last dose: "+lastTxt(x)));
     
-    var g=el("span","g",open(x)?"Due now":nextDue(x)?"Next "+sd(nextDue(x)):"Not scheduled");
-    if(x.rec&&open(x)){
-      g.style.cssText="display:flex;align-items:center;gap:12px";
+    var la=lastAny(x);if(la&&la.skipped)a.append(el("small","","Skipped: "+sd(new Date(la.at))));
+    var op=open(x),g=el("span","g");g.style.cssText="display:flex;flex-direction:column;align-items:flex-end;gap:6px";
+    g.append(el("span","",op?"Due now":nextDue(x)?"Next "+sd(nextDue(x)):"Not scheduled"));
+    var bs=el("div","");bs.style.cssText="display:flex;align-items:center;gap:6px";
+    function qb(t,lab,fn){var b=el("button","quiet",t);b.style.cssText="font-size:13px;padding:4px 8px;color:var(--ink);text-decoration:underline";b.setAttribute("aria-label",lab);b.onclick=fn;return b}
+    if(op){
       var dn=el("button","primary","Done");dn.style.cssText="padding:7px 16px;font-size:13px;min-height:0;flex:0 0 auto";
-      dn.setAttribute("aria-label","Mark "+x.n+" done");dn.onclick=function(){complete(x)};g.append(dn);
+      dn.setAttribute("aria-label","Mark "+x.n+" done");dn.onclick=function(){complete(x)};
+      bs.append(dn,qb("Skip","Skip this "+x.n,function(){skipDue(x)}));
     }else{
-      var ulg=lastLog(x);
-      if(ulg&&Date.now()-ulg.at<172800000){
-        g.style.cssText="display:flex;align-items:center;gap:8px";
-        var un=el("button","quiet","Undo");un.style.cssText="font-size:13px;padding:4px 8px;color:var(--ink);text-decoration:underline";
-        un.setAttribute("aria-label","Undo "+x.n+" marked done "+sd(new Date(ulg.at)));
-        un.onclick=function(){undoLast(x)};g.append(un);
-      }
+      if(la&&Date.now()-(la.ct||la.at)<172800000)bs.append(qb("Undo","Undo "+x.n+(la.skipped?" skip":" marked done"),function(){undoAny(x)}));
+      if(nextDue(x))bs.append(qb("Skip next","Skip the "+x.n+" due "+sd(nextDue(x)),function(){skipDue(x)}));
     }
+    if(bs.firstChild)g.append(bs);
     row.append(a,g);mc.append(row);
   });
   
