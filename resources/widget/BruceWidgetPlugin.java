@@ -44,6 +44,17 @@ public class BruceWidgetPlugin extends Plugin {
         call.resolve();
     }
 
+    // Called by the app with the reminder ids that should still fire ("2401,2402,...").
+    // The alarm receiver drops any other medication reminder when it fires.
+    @PluginMethod
+    public void setLive(PluginCall call) {
+        synchronized (BruceWidgetProvider.LOCK) {
+            SharedPreferences p = getContext().getSharedPreferences(BruceWidgetProvider.PREFS, Context.MODE_PRIVATE);
+            p.edit().putString("live", call.getString("live", "")).commit();
+        }
+        call.resolve();
+    }
+
     // Called by the app on open: returns the Done taps made on the widget and clears them.
     @PluginMethod
     public void drain(PluginCall call) {

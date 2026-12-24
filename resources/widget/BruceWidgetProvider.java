@@ -101,11 +101,12 @@ public class BruceWidgetProvider extends AppWidgetProvider {
             AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
             NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
             int base = 2000 + itemId * 100;
+            int mut = android.os.Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0;
+            removeLive(c, itemId, base, maxK);
             for (int k = 0; k <= maxK; k++) {
                 int nid = k == 0 ? 1000 + itemId : base + k;
                 Intent in = new Intent(c, cls);
-                PendingIntent pi = PendingIntent.getBroadcast(c, nid, in,
-                    PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
+                PendingIntent pi = PendingIntent.getBroadcast(c, nid, in, PendingIntent.FLAG_NO_CREATE | mut);
                 if (pi != null) {
                     am.cancel(pi);
                     pi.cancel();
@@ -113,6 +114,24 @@ public class BruceWidgetProvider extends AppWidgetProvider {
                 nm.cancel(nid);
             }
         } catch (Throwable ignored) {}
+    }
+
+    static void removeLive(Context c, int itemId, int base, int maxK) {
+        synchronized (LOCK) {
+            SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            String live = p.getString("live", null);
+            if (live == null) return;
+            StringBuilder out = new StringBuilder();
+            for (String t : live.split(",")) {
+                if (t.isEmpty()) continue;
+                int id;
+                try { id = Integer.parseInt(t.trim()); } catch (Exception e) { continue; }
+                if (id == 1000 + itemId || (id > base && id <= base + maxK)) continue;
+                if (out.length() > 0) out.append(',');
+                out.append(id);
+            }
+            p.edit().putString("live", out.toString()).commit();
+        }
     }
 
     static void draw(Context c, AppWidgetManager m, int widgetId) {

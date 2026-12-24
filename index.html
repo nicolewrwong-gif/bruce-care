@@ -1302,24 +1302,31 @@ function itemOfId(i){
   return xid==null?null:(S.items.filter(function(x){return x.id===xid})[0]||false)}
 function nativeSync(){
   if(!LN)return;if(nsBusy){nsAgain=true;return}
+  nsBusy=true;
+  /* read widget Done taps first, so reminders the widget stopped are not put back */
+  (BW?widgetDrainP():Promise.resolve()).catch(function(){}).then(function(){
+  medSync();
   var pl=plan().slice(0,150),sig=JSON.stringify([pl.map(function(p){return[p.at,p.id,p.body]}),S.items.filter(open).map(function(x){return x.id})]);
   if(sig===nsSig)return;
-  nsBusy=true;
-  LN.getPending().then(function(r){
+  /* tell Android which reminders are still wanted; anything else is dropped when it fires */
+  var live=pl.map(function(p){return p.nid});S.items.forEach(function(x){if(openN(x))live.push(1000+x.id)});
+  var gate=BW&&BW.setLive?BW.setLive({live:live.join(",")}).catch(function(){}):Promise.resolve();
+  return gate.then(function(){return LN.getPending()}).then(function(r){
     var ids=(r.notifications||[]).filter(function(n){
       var i=+n.id;if(i<1000||i>=2000)return true;
       var x=itemOfId(i);return!x||!openN(x)}).map(function(n){return{id:n.id}});
     return ids.length?LN.cancel({notifications:ids}):0})
   .then(function(){
-    var list=pl.map(function(p){return{id:p.nid,title:p.title,body:p.body,channelId:CH,smallIcon:"ic_stat_paw",iconColor:p.act?"#E24B4A":undefined,
+    return LN.getDeliveredNotifications().then(function(r){
+      var rm=(r.notifications||[]).filter(function(n){var x=itemOfId(+n.id);return x===false||(x&&!openN(x))}).map(function(n){return{id:n.id}});
+      return rm.length?LN.removeDeliveredNotifications({notifications:rm}):0}).catch(function(){})})
+  .then(function(){
+    var list=pl.filter(function(p){return p.at>Date.now()+5000}).map(function(p){return{id:p.nid,title:p.title,body:p.body,channelId:CH,smallIcon:"ic_stat_paw",iconColor:p.act?"#E24B4A":undefined,
       ongoing:!!p.act,autoCancel:!p.act,
       actionTypeId:p.act?p.typ:undefined,extra:{id:p.id,timeoutMs:p.to||0},schedule:{at:new Date(p.at),allowWhileIdle:true}}});
     return list.length?LN.schedule({notifications:list}):0})
-  .then(function(){
-    return LN.getDeliveredNotifications().then(function(r){
-      var rm=(r.notifications||[]).filter(function(n){var x=itemOfId(+n.id);return x===false||(x&&!openN(x))}).map(function(n){return{id:n.id}});
-      return rm.length?LN.removeDeliveredNotifications({notifications:rm}):0})})
-  .then(function(){nsSig=sig}).catch(function(){}).then(function(){nsBusy=false;if(nsAgain){nsAgain=false;nativeSync()}})}
+  .then(function(){nsSig=sig})})
+  .catch(function(){}).then(function(){nsBusy=false;if(nsAgain){nsAgain=false;nativeSync()}})}
 function snoozeNative(x,m){
   if(!LN)return;
   var bd=medBundle(x),ti=x.rec?"Book Pentosan appointment":"OVERDUE: "+(bd?bd.title:x.n),bo=bd?"Snoozed · "+bundleBody(bd.items.filter(open)):(x.rec?msg(x):"Snoozed · "+msg(x));
@@ -1388,6 +1395,16 @@ function widgetSync(){
     var sig=JSON.stringify(list);if(sig===bwSig)return;bwSig=sig;
     BW.update({title:nm(),items:list}).catch(function(){bwSig=""})
   }catch(e){}}
+function widgetDrainP(){
+  if(!BW)return Promise.resolve();
+  return BW.drain().then(function(r){
+    var q=(r&&r.queue)||[];
+    q.forEach(function(e){
+      var x=S.items.filter(function(i){return i.id===e.id})[0];
+      if(x&&open(x)&&(!mm(x)||medShow(x))){var at=r15(Math.min(e.at||Date.now(),Date.now())),ne={n:x.n,type:x.type,by:S.me,at:at,ct:Date.now()};
+        S.log=S.log.filter(function(l){if(l.n===x.n&&l.skipped&&ekey(l)===ekey(ne)){S.del[tk("l",lkey(l))]=Date.now();return false}return true});
+        S.log.push(ne)}});
+    if(q.length){srt();save();bwSig="";setTimeout(render,0)}})}
 function widgetDrain(){
   if(!BW)return;
   BW.drain().then(function(r){

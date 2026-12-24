@@ -59,6 +59,37 @@ jobs:
           PY
           grep -n "timeoutMs" "$F" || echo "WARNING: reminders will not replace each other"
 
+      - name: Drop reminders for doses already done
+        run: |
+          F=node_modules/@capacitor/local-notifications/android/src/main/java/com/capacitorjs/plugins/localnotifications/TimedNotificationPublisher.java
+          python3 - "$F" <<'PY'
+          import sys
+          p = sys.argv[1]
+          s = open(p).read()
+          a = "        notificationManager.notify(id, notification);\n"
+          b = "        if (!bruceStale(context, id)) notificationManager.notify(id, notification);\n"
+          m = ('\n    // Medication reminders (ids 1000-499999) only show if the app still lists them as wanted.\n'
+               '    private static boolean bruceStale(Context c, int id) {\n'
+               '        try {\n'
+               '            if (id < 1000 || id >= 500000) return false;\n'
+               '            String live = c.getSharedPreferences("bruce_widget", Context.MODE_PRIVATE).getString("live", null);\n'
+               '            if (live == null) return false;\n'
+               '            return !("," + live + ",").contains("," + id + ",");\n'
+               '        } catch (Throwable t) {\n'
+               '            return false;\n'
+               '        }\n'
+               '    }\n')
+          if a in s and "bruceStale" not in s:
+              s = s.replace(a, b, 1)
+              i = s.rindex("}")
+              s = s[:i] + m + s[i:]
+              open(p, "w").write(s)
+              print("patched")
+          else:
+              print("patch not applied")
+          PY
+          grep -n "bruceStale" "$F" || echo "WARNING: reminders for finished doses can still appear"
+
       - name: Create Android project
         run: npx cap add android
 
