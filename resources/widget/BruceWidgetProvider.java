@@ -51,6 +51,7 @@ public class BruceWidgetProvider extends AppWidgetProvider {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         int[] ids = m.getAppWidgetIds(new ComponentName(c, BruceWidgetProvider.class));
         for (int id : ids) draw(c, m, id);
+        try { BruceWidgetCompactProvider.drawAll(c); } catch (Throwable ignored) {}
     }
 
     static void handleDone(Context c, int itemId) {
