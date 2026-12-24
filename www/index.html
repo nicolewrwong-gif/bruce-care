@@ -1389,7 +1389,7 @@ function widgetSync(){
       var o={id:x.id,n:x.n,s:sub(x),od:due>0?now>=due:false};
       var bd0=null;try{bd0=medBundle(x)}catch(e){}
       o.ck=(x.grp&&!x.dyn&&!x.dom&&!x.rec)?1:99;o.own=bd0?bd0.items[0].id:x.id;
-      o.sn=x.grp||x.n;o.g=bd0?bd0.title:x.grp?(x.slot==="PM"?"Evening meds":"Morning meds"):"";
+      o.sn=x.grp||x.n;o.bl=x.grp?x.grp.replace(/ oil$/i,""):/chewable/i.test(x.n)?"Chewable":x.n.split(" ")[0];o.g=bd0?bd0.title:x.grp?(x.slot==="PM"?"Evening meds":"Morning meds"):"";
       if(due>0){o.due=due;if(x.dose)o.dz=x.dose}
       if(x.dyn&&x.ts>0&&x.ts-144e5>now)o.av=x.ts-144e5;
       return{o:o,k:due||now}}).sort(function(a,b){return a.k-b.k}).slice(0,5).map(function(r){return r.o});

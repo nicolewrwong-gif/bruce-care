@@ -4,7 +4,7 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/bruce_widget_info" />
         </receiver>
-        <receiver android:name="__PKG__.BruceWidgetCompactProvider" android:exported="false" android:label="Bruce · compact">
+        <receiver android:name="__PKG__.BruceWidgetCompactProvider" android:exported="false" android:label="Bruce · strip">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

@@ -18,9 +18,8 @@ import java.util.List;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-// Slim 4x1 widget: the next dose (or group of doses due together) with one Done all button.
+// Slim 4x1 strip: the next dose time with one tick button per medicine due then.
 public class BruceWidgetCompactProvider extends AppWidgetProvider {
-    static final String ACTION_DONE_ALL = "__PKG__.WIDGET_DONE_ALL";
 
     @Override
     public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
@@ -29,11 +28,6 @@ public class BruceWidgetCompactProvider extends AppWidgetProvider {
 
     @Override
     public void onReceive(Context c, Intent i) {
-        if (i != null && ACTION_DONE_ALL.equals(i.getAction())) {
-            for (int id : groupIds(c, true)) BruceWidgetProvider.handleDone(c, id);
-            BruceWidgetProvider.refresh(c);
-            return;
-        }
         super.onReceive(c, i);
     }
 
@@ -69,6 +63,8 @@ public class BruceWidgetCompactProvider extends AppWidgetProvider {
         for (int id : ids) draw(c, m, id);
     }
 
+    static final int[] BTN = {R.id.c_b1, R.id.c_b2};
+
     static void draw(Context c, AppWidgetManager m, int widgetId) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.bruce_widget_compact);
         Intent open = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
@@ -79,41 +75,43 @@ public class BruceWidgetCompactProvider extends AppWidgetProvider {
         JSONArray items = items(c);
         JSONObject first = items.optJSONObject(0);
         long now = System.currentTimeMillis();
+        for (int b : BTN) v.setViewVisibility(b, View.GONE);
         if (first == null) {
+            v.setTextViewText(R.id.c_sub, "Bruce");
             v.setTextViewText(R.id.c_title, "All done for now");
-            v.setViewVisibility(R.id.c_sub, View.GONE);
-            v.setViewVisibility(R.id.c_btn, View.GONE);
+            v.setTextColor(R.id.c_sub, Color.parseColor("#C4C4C9"));
         } else {
-            int own = first.optInt("own", first.optInt("id", -1));
-            StringBuilder names = new StringBuilder();
-            int count = 0;
-            for (int k = 0; k < items.length(); k++) {
-                JSONObject o = items.optJSONObject(k);
-                if (o == null || o.optInt("own", o.optInt("id", -1)) != own) continue;
-                if (names.length() > 0) names.append(", ");
-                names.append(o.optString("sn", o.optString("n", "")));
-                count++;
-            }
             long due = first.optLong("due", 0), av = first.optLong("av", 0);
             boolean early = av > now, od = due > 0 && now >= due && !early;
-            String sub;
             if (due > 0) {
-                String t = DateFormat.getTimeFormat(c).format(new Date(early ? av : due));
-                sub = early ? (BruceWidgetProvider.isTomorrow(av, now) ? "From tomorrow " : "From ") + t
-                            : (od ? "Overdue, was due " : "Give by ") + t;
+                long at = early ? av : due;
+                String t = DateFormat.getTimeFormat(c).format(new Date(at));
+                String day = BruceWidgetProvider.isTomorrow(at, now) ? " tomorrow" : "";
+                v.setTextViewText(R.id.c_sub, early ? "From" + day : od ? "Overdue, was due" : "Give by");
+                v.setTextViewText(R.id.c_title, t);
             } else {
-                sub = first.optString("s", "");
+                v.setTextViewText(R.id.c_sub, first.optString("s", ""));
+                v.setTextViewText(R.id.c_title, first.optString("n", ""));
             }
-            if (count > 1 || !first.optString("g", "").isEmpty()) sub = sub + (sub.isEmpty() ? "" : " · ") + names;
-            v.setTextViewText(R.id.c_title, first.optString("g", first.optString("n", "")));
-            v.setTextViewText(R.id.c_sub, sub);
-            v.setViewVisibility(R.id.c_sub, sub.isEmpty() ? View.GONE : View.VISIBLE);
             v.setTextColor(R.id.c_sub, od ? Color.parseColor("#FF8F84") : Color.parseColor("#C4C4C9"));
-            v.setViewVisibility(R.id.c_btn, early ? View.GONE : View.VISIBLE);
-            v.setTextViewText(R.id.c_btn, count > 1 ? "Done all" : "Done");
-            Intent d = new Intent(c, BruceWidgetCompactProvider.class).setAction(ACTION_DONE_ALL);
-            v.setOnClickPendingIntent(R.id.c_btn, PendingIntent.getBroadcast(c, 300, d,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+            v.setTextColor(R.id.c_title, od ? Color.parseColor("#FF8F84") : Color.parseColor("#FFFFFF"));
+            if (!early) {
+                int own = first.optInt("own", first.optInt("id", -1)), shown = 0;
+                for (int k = 0; k < items.length() && shown < BTN.length; k++) {
+                    JSONObject o = items.optJSONObject(k);
+                    if (o == null || o.optInt("own", o.optInt("id", -1)) != own) continue;
+                    int id = o.optInt("id", -1);
+                    v.setViewVisibility(BTN[shown], View.VISIBLE);
+                    v.setTextViewText(BTN[shown], "\u2713 " + o.optString("bl", o.optString("sn", o.optString("n", "Done"))));
+                    Intent d = new Intent(c, BruceWidgetProvider.class);
+                    d.setAction(BruceWidgetProvider.ACTION_DONE);
+                    d.setData(Uri.parse("bruce://stripdone/" + id));
+                    d.putExtra("id", id);
+                    v.setOnClickPendingIntent(BTN[shown], PendingIntent.getBroadcast(c, 300 + shown, d,
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+                    shown++;
+                }
+            }
         }
         BruceWidgetProvider.scheduleTick(c, items, now);
         m.updateAppWidget(widgetId, v);

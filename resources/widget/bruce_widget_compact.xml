@@ -6,7 +6,7 @@
     android:orientation="horizontal"
     android:gravity="center_vertical"
     android:paddingStart="10dp"
-    android:paddingEnd="10dp"
+    android:paddingEnd="8dp"
     android:paddingTop="6dp"
     android:paddingBottom="6dp"
     android:background="@drawable/widget_pill">
@@ -23,8 +23,17 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:layout_marginStart="12dp"
+        android:layout_marginStart="10dp"
         android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/c_sub"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="#C4C4C9"
+            android:textSize="12sp"
+            android:maxLines="1"
+            android:ellipsize="end" />
 
         <TextView
             android:id="@+id/c_title"
@@ -35,29 +44,37 @@
             android:textStyle="bold"
             android:maxLines="1"
             android:ellipsize="end" />
-
-        <TextView
-            android:id="@+id/c_sub"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textColor="#C4C4C9"
-            android:textSize="12sp"
-            android:maxLines="1"
-            android:ellipsize="end" />
     </LinearLayout>
 
     <TextView
-        android:id="@+id/c_btn"
+        android:id="@+id/c_b1"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="10dp"
+        android:layout_marginStart="6dp"
         android:minHeight="40dp"
         android:gravity="center"
         android:background="@drawable/widget_btn"
-        android:paddingStart="16dp"
-        android:paddingEnd="16dp"
-        android:text="Done all"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:maxLines="1"
         android:textColor="#111111"
         android:textSize="13sp"
-        android:textStyle="bold" />
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/c_b2"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
+        android:minHeight="40dp"
+        android:gravity="center"
+        android:background="@drawable/widget_btn"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:maxLines="1"
+        android:textColor="#111111"
+        android:textSize="13sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
 </LinearLayout>
