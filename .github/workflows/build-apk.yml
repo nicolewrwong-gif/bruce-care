@@ -160,6 +160,7 @@ jobs:
           cp resources/widget/bruce_widget_compact.xml "$R/layout/bruce_widget_compact.xml"
           cp resources/widget/bruce_widget_compact_info.xml "$R/xml/bruce_widget_compact_info.xml"
           cp resources/widget/widget_pill.xml "$R/drawable/widget_pill.xml"
+          cp resources/widget/widget_btn_off.xml "$R/drawable/widget_btn_off.xml"
           cp resources/widget/widget_bg.xml "$R/drawable/widget_bg.xml"
           cp resources/widget/widget_btn.xml "$R/drawable/widget_btn.xml"
           cp resources/widget/update_paths.xml "$R/xml/update_paths.xml"

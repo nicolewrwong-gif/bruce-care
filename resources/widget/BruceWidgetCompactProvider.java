@@ -83,11 +83,13 @@ public class BruceWidgetCompactProvider extends AppWidgetProvider {
         } else {
             long due = first.optLong("due", 0), av = first.optLong("av", 0);
             boolean early = av > now, od = due > 0 && now >= due && !early;
-            if (due > 0) {
-                long at = early ? av : due;
-                String t = DateFormat.getTimeFormat(c).format(new Date(at));
-                String day = BruceWidgetProvider.isTomorrow(at, now) ? " tomorrow" : "";
-                v.setTextViewText(R.id.c_sub, early ? "From" + day : od ? "Overdue, was due" : "Give by");
+            if (due > 0 && early) {
+                v.setViewVisibility(R.id.c_sub, View.GONE);
+                v.setTextViewText(R.id.c_title, "Next");
+            } else if (due > 0) {
+                String t = DateFormat.getTimeFormat(c).format(new Date(due));
+                v.setViewVisibility(R.id.c_sub, View.VISIBLE);
+                v.setTextViewText(R.id.c_sub, od ? "Overdue, was due" : "Give by");
                 v.setTextViewText(R.id.c_title, t);
             } else {
                 v.setTextViewText(R.id.c_sub, first.optString("s", ""));
@@ -95,14 +97,23 @@ public class BruceWidgetCompactProvider extends AppWidgetProvider {
             }
             v.setTextColor(R.id.c_sub, od ? Color.parseColor("#FF8F84") : Color.parseColor("#C4C4C9"));
             v.setTextColor(R.id.c_title, od ? Color.parseColor("#FF8F84") : Color.parseColor("#FFFFFF"));
-            if (!early) {
+            {
                 int own = first.optInt("own", first.optInt("id", -1)), shown = 0;
                 for (int k = 0; k < items.length() && shown < BTN.length; k++) {
                     JSONObject o = items.optJSONObject(k);
                     if (o == null || o.optInt("own", o.optInt("id", -1)) != own) continue;
                     int id = o.optInt("id", -1);
+                    String label = o.optString("bl", o.optString("sn", o.optString("n", "Done")));
                     v.setViewVisibility(BTN[shown], View.VISIBLE);
-                    v.setTextViewText(BTN[shown], "\u2713 " + o.optString("bl", o.optString("sn", o.optString("n", "Done"))));
+                    if (early) {
+                        // Greyed until the dose can be given, showing when: "CBD · 4 PM"
+                        BruceWidgetProvider.styleButton(v, BTN[shown], true, label + " \u00b7 " + BruceWidgetProvider.shortTime(c, av, now));
+                        if (open != null) v.setOnClickPendingIntent(BTN[shown], PendingIntent.getActivity(c, 1, open,
+                            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+                        shown++;
+                        continue;
+                    }
+                    BruceWidgetProvider.styleButton(v, BTN[shown], false, "\u2713 " + label);
                     Intent d = new Intent(c, BruceWidgetProvider.class);
                     d.setAction(BruceWidgetProvider.ACTION_DONE);
                     d.setData(Uri.parse("bruce://stripdone/" + id));

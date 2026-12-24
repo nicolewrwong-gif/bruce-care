@@ -175,16 +175,15 @@ public class BruceWidgetProvider extends AppWidgetProvider {
             long av = o.optLong("av", 0);
             boolean early = av > now;
             if (due > 0) {
-                od = now >= due;
+                od = now >= due && !early;
                 String t = DateFormat.getTimeFormat(c).format(new Date(due));
                 String dz = o.optString("dz", "");
-                String from = DateFormat.getTimeFormat(c).format(new Date(av));
-                String when = early ? (isTomorrow(av, now) ? "From tomorrow " : "From ") + from
-                                    : (od ? "Overdue, was due " : "Give by ") + t;
+                String when = early ? "Due " + t : (od ? "Overdue, was due " : "Give by ") + t;
                 sub = when + (dz.isEmpty() ? "" : " · " + dz);
             }
-            // Before a dose can be given, show it without a Done button
-            v.setViewVisibility(BTN[i], early ? View.INVISIBLE : View.VISIBLE);
+            // Before a dose can be given, the button is greyed and shows when it becomes available
+            v.setViewVisibility(BTN[i], View.VISIBLE);
+            styleButton(v, BTN[i], early, early ? shortTime(c, av, now) : "Done");
             v.setViewVisibility(ROW[i], View.VISIBLE);
             v.setTextViewText(NAME[i], o.optString("n", ""));
             v.setTextViewText(SUB[i], sub);
@@ -192,6 +191,11 @@ public class BruceWidgetProvider extends AppWidgetProvider {
             v.setTextColor(SUB[i], od ? Color.parseColor("#FF8F84") : Color.parseColor("#C4C4C9"));
 
             int id = o.optInt("id", -1);
+            if (early) {
+                if (open != null) v.setOnClickPendingIntent(BTN[i], PendingIntent.getActivity(c, 0, open,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+                continue;
+            }
             Intent d = new Intent(c, BruceWidgetProvider.class);
             d.setAction(ACTION_DONE);
             d.setData(Uri.parse("bruce://done/" + id));
@@ -202,6 +206,20 @@ public class BruceWidgetProvider extends AppWidgetProvider {
         }
         scheduleTick(c, items, now);
         m.updateAppWidget(widgetId, v);
+    }
+
+    // Greyed "4 PM" button before a dose is available; white button once it can be given.
+    static void styleButton(RemoteViews v, int id, boolean off, String text) {
+        v.setInt(id, "setBackgroundResource", off ? R.drawable.widget_btn_off : R.drawable.widget_btn);
+        v.setTextColor(id, off ? Color.parseColor("#9A9AA0") : Color.parseColor("#111111"));
+        v.setTextViewText(id, text);
+    }
+
+    // "4 PM" (or "4:30 PM", or "16:00" on 24-hour phones), with "Tmrw" when it is tomorrow.
+    static String shortTime(Context c, long at, long now) {
+        String t = DateFormat.getTimeFormat(c).format(new Date(at));
+        if (!DateFormat.is24HourFormat(c)) t = t.replace(":00", "");
+        return (isTomorrow(at, now) ? "Tmrw " : "") + t;
     }
 
     static boolean isTomorrow(long due, long now) {
