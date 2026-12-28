@@ -48,7 +48,7 @@ button{font:inherit;border:0;cursor:pointer;border-radius:999px;-webkit-tap-high
 .status{font-size:12px;color:var(--sub);margin-top:36px;text-align:center}
 input{font:inherit;width:100%;padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--sun);margin:12px 0}
 .err{color:var(--err);font-size:14px;margin-top:8px}
-.rem{margin-top:24px;padding:16px 20px;border-radius:18px;background:var(--sun);font-size:15px}
+.rem{margin-top:20px;padding:16px 20px;border-radius:18px;background:var(--sun);font-size:15px}
 .rem b{display:block;margin-bottom:4px}
 .rem ol{margin:8px 0 0;padding-left:20px}
 .rem .go{margin-top:12px}
@@ -175,6 +175,7 @@ function render() {
     A.append(i, b); setTimeout(function () { i.focus() }, 50); return
   }
   A.append(el("h1", "", "Bruce's medication"), el("p", "sub", "Hi " + cfg.name + ". Tap Given when you've given each one."));
+  if (remState && remState !== "on") A.append(remBox());
   if (!doc) { A.append(el("p", "sub", busy ? "Loading…" : err || "Loading…")); return }
   var now = Date.now(), p = plan(), L = log();
   var T = Math.min.apply(null, p.map(function (x) { return x.T })), group = p.filter(function (x) { return Math.abs(x.T - T) < 2 * H });
@@ -224,7 +225,7 @@ function render() {
     cc.append(r); A.append(cc)
   }
 
-  A.append(remBox());
+  if (remState === "on") A.append(remBox());
   if (err) A.append(el("p", "err", err));
   A.append(el("p", "status", busy ? "Syncing…" : lastOk ? "Up to date · " + tm(lastOk) : ""));
 }
@@ -272,7 +273,10 @@ function remBox() {
   }
   if (remState === "home") {
     b.append(el("b", "", "To get reminders"));
-    var ol = el("ol"); ["Tap the Share button at the bottom of Safari.", "Choose Add to Home Screen, then Add.", "Open Bruce meds from your Home Screen and tap Turn on reminders."].forEach(function (t) { ol.append(el("li", "", t)) });
+    var ua = navigator.userAgent, inApp = /FBAN|FBAV|Instagram|Line\/|GSA\/|Snapchat|Twitter|LinkedInApp|WhatsApp|MicroMessenger/.test(ua) || !/Safari\//.test(ua) || /CriOS|FxiOS|EdgiOS/.test(ua);
+    var steps = ["Tap the Share button at the bottom of Safari.", "Choose Add to Home Screen, then Add.", "Open Bruce meds from your Home Screen and tap Turn on reminders."];
+    if (inApp) steps.unshift("Open this page in Safari: tap the menu (\u2022\u2022\u2022 or the share icon) and choose Open in Safari.");
+    var ol = el("ol"); steps.forEach(function (t) { ol.append(el("li", "", t)) });
     b.append(ol); return b
   }
   if (remState === "denied") { b.append(el("b", "", "Notifications are turned off"), el("p", "sub", "To get reminders, allow notifications for Bruce meds in Settings › Notifications.")); return b }
