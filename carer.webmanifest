@@ -1,0 +1,9 @@
+{
+  "name": "Bruce meds",
+  "short_name": "Bruce meds",
+  "display": "standalone",
+  "scope": "./",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [{"src": "assets/icon-only.png", "sizes": "1024x1024", "type": "image/png"}]
+}

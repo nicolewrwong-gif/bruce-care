@@ -7,6 +7,8 @@
 <meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bruce meds">
+<link rel="manifest" href="carer.webmanifest">
+<link rel="apple-touch-icon" href="assets/icon-only.png">
 <title>Bruce's medication</title>
 <style>
 :root{--ink:#111;--sub:#6b6b6b;--line:#ececec;--sun:#f5f5f5;--err:#b3261e;--ok:#1e6b3a}
@@ -46,6 +48,10 @@ button{font:inherit;border:0;cursor:pointer;border-radius:999px;-webkit-tap-high
 .status{font-size:12px;color:var(--sub);margin-top:36px;text-align:center}
 input{font:inherit;width:100%;padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--sun);margin:12px 0}
 .err{color:var(--err);font-size:14px;margin-top:8px}
+.rem{margin-top:24px;padding:16px 20px;border-radius:18px;background:var(--sun);font-size:15px}
+.rem b{display:block;margin-bottom:4px}
+.rem ol{margin:8px 0 0;padding-left:20px}
+.rem .go{margin-top:12px}
 </style>
 </head>
 <body>
@@ -81,7 +87,7 @@ function loadCfg() {
   if (h.get("u") && h.get("c")) {
     var keep = {}; try { keep = JSON.parse(localStorage.getItem("bruce_carer") || "{}") } catch (e) {}
     cfg = {u: h.get("u"), c: h.get("c"), name: keep.name || ""};
-    save(); history.replaceState(null, "", location.pathname);
+    save();
   } else {
     try { cfg = JSON.parse(localStorage.getItem("bruce_carer") || "null") } catch (e) {}
   }
@@ -151,32 +157,15 @@ function undo() {
   sync(function (d) { d.del = d.del || {}; d.del[tk("l", lkey(e))] = Date.now(); d.log = arr(d.log).filter(function (x) { return lkey(x) !== lkey(e) }) })
 }
 
-/* ---------- calendar reminders (iPhone Calendar alerts are reliable; web pages can't notify) ---------- */
-function ics() {
-  var p = plan(), L = log(), ev = [], pad = function (n) { return ("0" + n).slice(-2) };
-  function stamp(t) { var d = new Date(t); return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + "T" + pad(d.getHours()) + pad(d.getMinutes()) + "00" }
-  var base = Math.min.apply(null, p.map(function (x) { return x.T }));
-  for (var k = 0; k < 8; k++) {
-    var t = base + k * 12 * H, pm = new Date(t).getHours() >= 12;
-    var what = p.map(function (x) { return x.g + " " + x.dose }).join(", ");
-    ev.push(["BEGIN:VEVENT", "UID:bruce-" + t + "@bruce-care", "DTSTAMP:" + stamp(Date.now()), "DTSTART:" + stamp(t), "DURATION:PT15M",
-      "SUMMARY:Bruce: " + (pm ? "evening" : "morning") + " meds", "DESCRIPTION:" + what + ". Tick it off on the Bruce meds page.",
-      "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Bruce: " + what, "TRIGGER:PT0M", "END:VALARM",
-      "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Bruce: reminder, " + what, "TRIGGER:PT1H", "END:VALARM", "END:VEVENT"].join("\r\n"))
-  }
-  var cd = chewDue(L);
-  if (cd < base + 4 * 864e5) ev.push(["BEGIN:VEVENT", "UID:bruce-chew-" + cd + "@bruce-care", "DTSTAMP:" + stamp(Date.now()), "DTSTART:" + stamp(Math.max(cd, Date.now() + H)), "DURATION:PT15M",
-    "SUMMARY:Bruce: " + CHEW.n, "DESCRIPTION:" + CHEW.dose, "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Bruce: " + CHEW.n, "TRIGGER:PT0M", "END:VALARM", "END:VEVENT"].join("\r\n"));
-  var text = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Bruce Care//Carer//EN", "CALSCALE:GREGORIAN", "X-WR-CALNAME:Bruce meds"].concat(ev, ["END:VCALENDAR"]).join("\r\n");
-  location.href = "data:text/calendar;charset=utf-8," + encodeURIComponent(text);
-}
-
 /* ---------- page ---------- */
 function render() {
   var A = $("#app"); A.textContent = "";
   if (!cfg) {
-    A.append(el("h1", "", "Bruce's medication"), el("p", "sub", "Open the link Bruce's owner sent you to set this up."));
-    return
+    A.append(el("h1", "", "Bruce's medication"), el("p", "sub", "Open the link Bruce's owner sent you, or paste it here."));
+    var li = el("input"); li.placeholder = "Paste the link"; li.autocapitalize = "off";
+    var lb = el("button", "go wide", "Continue"), le = el("p", "err");
+    lb.onclick = function () { var m = /#(.*)$/.exec(li.value.trim()); if (m) { location.hash = m[1]; loadCfg(); if (cfg) { render(); start(); return } } le.textContent = "That doesn't look like the link. Copy the whole link from the message and try again." };
+    A.append(li, lb, le); return
   }
   if (!cfg.name) {
     A.append(el("h1", "", "Hi! Who's looking after Bruce?"), el("p", "sub", "Your name is shown to Bruce's owner next to each dose you tick off."));
@@ -191,14 +180,15 @@ function render() {
   var T = Math.min.apply(null, p.map(function (x) { return x.T })), group = p.filter(function (x) { return Math.abs(x.T - T) < 2 * H });
   var early = now < T - 4 * H, late = now > T, pm = new Date(T).getHours() >= 12;
 
+  var chewNow = chewDue(L) <= now;
   if (early) {
-    /* nothing to give: say so first, then when the next dose is */
+    /* nothing to give: say so first, then when the next dose is (unless the monthly chewable is due) */
     var rest = el("div", "card rest"), w = el("p", "when");
     w.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>';
     w.append(document.createTextNode("All done for now"));
     var lg = L.filter(function (e) { return e.type === "Medication" && !e.skipped && /\((AM|PM)\)/.test(e.n) })[0];
     rest.append(w, el("p", "lab", lg && now - lg.at < 12 * H ? (new Date(lg.at).getHours() >= 12 ? "Evening" : "Morning") + " meds given at " + tm(lg.at) + (lg.by ? " by " + lg.by : "") + "." : "You're all caught up."));
-    A.append(rest);
+    if (!chewNow) A.append(rest);
     var nx = el("div", "next");
     nx.append(el("p", "lab", "Next"), el("b", "", (pm ? "Evening" : "Morning") + " meds · " + (/^(Today|Tomorrow)$/.test(day(T)) ? day(T).toLowerCase() : day(T)) + ", from " + short(T - 4 * H)),
       el("p", "lab", "Due by " + tm(T)), el("p", "what", group.map(function (x) { return x.g + " " + x.dose }).join(" · ")));
@@ -234,19 +224,71 @@ function render() {
     cc.append(r); A.append(cc)
   }
 
-  var cal = el("button", "go wide", "Add reminders to Calendar"); cal.onclick = ics; A.append(cal);
-  A.append(el("p", "note", "Adds the next few days of doses to your iPhone Calendar, with an alert at each time and again an hour later. Tick each one off here."));
+  A.append(remBox());
   if (err) A.append(el("p", "err", err));
   A.append(el("p", "status", busy ? "Syncing…" : lastOk ? "Up to date · " + tm(lastOk) : ""));
 }
 
-loadCfg(); render();
-if (cfg) {
-  sync();
+/* ---------- reminders: web push to this phone (sent by a scheduled job in the GitHub repo) ---------- */
+var pushDoc = null, remState = "", remErr = "";
+function pushUrl(path) { return cfg.u.replace(/\/+$/, "") + "/dogcare/" + encodeURIComponent(cfg.c + "_push") + (path || "") + ".json" }
+function ios() { return /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) }
+function standalone() { return navigator.standalone === true || matchMedia("(display-mode: standalone)").matches }
+function b64u(s) { var p = "=".repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a }
+function hash(s) { var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36) }
+function remCheck() {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) { remState = ios() && !standalone() ? "home" : "unsupported"; render(); return }
+  if (Notification.permission === "denied") { remState = "denied"; render(); return }
+  fetch(pushUrl(), {cache: "no-store"}).then(function (r) { return r.ok ? r.json() : null }).then(function (d) { pushDoc = d || {} }).catch(function () {})
+    .then(function () { return navigator.serviceWorker.register("carer-sw.js") })
+    .then(function (reg) { return reg.pushManager.getSubscription() })
+    .then(function (sub) {
+      if (!pushDoc || !pushDoc.vapid) remState = "notready";
+      else if (sub && Notification.permission === "granted") { remState = "on"; saveSub(sub) }
+      else remState = "off";
+      render()
+    }).catch(function () { remState = "unsupported"; render() })
+}
+function saveSub(sub) {
+  var j = sub.toJSON(), body = {};
+  body["subs/" + hash(j.endpoint)] = {sub: j, name: cfg.name || "", at: Date.now()};
+  return fetch(pushUrl(), {method: "PATCH", body: JSON.stringify(body)})
+}
+function remOn() {
+  remErr = "";
+  Notification.requestPermission().then(function (p) {
+    if (p !== "granted") { remState = p === "denied" ? "denied" : "off"; render(); return }
+    return navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64u(pushDoc.vapid.publicKey)}) })
+      .then(function (sub) { return saveSub(sub).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); remState = "on"; render() }) })
+  }).catch(function (e) { remErr = "Couldn't turn on reminders (" + (e.message || e) + "). Try again."; render() })
+}
+function remBox() {
+  var b = el("div", "rem");
+  if (remState === "on") { b.append(el("b", "", "Reminders are on"), el("p", "sub", "You'll get a notification when a dose is due, and every hour until it's ticked off here.")); return b }
+  if (remState === "off") {
+    b.append(el("b", "", "Get reminders on this phone"), el("p", "sub", "A notification when a dose is due, and every hour until it's ticked off."));
+    var go = el("button", "go", "Turn on reminders"); go.onclick = remOn; b.append(go);
+    if (remErr) b.append(el("p", "err", remErr)); return b
+  }
+  if (remState === "home") {
+    b.append(el("b", "", "To get reminders"));
+    var ol = el("ol"); ["Tap the Share button at the bottom of Safari.", "Choose Add to Home Screen, then Add.", "Open Bruce meds from your Home Screen and tap Turn on reminders."].forEach(function (t) { ol.append(el("li", "", t)) });
+    b.append(ol); return b
+  }
+  if (remState === "denied") { b.append(el("b", "", "Notifications are turned off"), el("p", "sub", "To get reminders, allow notifications for Bruce meds in Settings › Notifications.")); return b }
+  if (remState === "notready") { b.append(el("b", "", "Reminders aren't set up yet"), el("p", "sub", "Ask Bruce's owner to finish setting them up, then open this page again.")); return b }
+  if (remState === "unsupported") { b.append(el("b", "", "Reminders aren't available here"), el("p", "sub", "This phone or browser can't show reminders from the page. On an iPhone, update to iOS 16.4 or later and add the page to your Home Screen.")); return b }
+  return el("div")
+}
+
+function start() {
+  sync(); remCheck();
   setInterval(function () { if (!document.hidden) sync() }, 60e3);
   setInterval(render, 30e3);
-  document.addEventListener("visibilitychange", function () { if (!document.hidden) sync() });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) { sync(); if (remState === "off" || remState === "notready") remCheck() } });
 }
+loadCfg(); render();
+if (cfg) start();
 </script>
 </body>
 </html>
