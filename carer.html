@@ -32,6 +32,12 @@ button{font:inherit;border:0;cursor:pointer;border-radius:999px;-webkit-tap-high
 .off{background:rgba(0,0,0,.08);color:#7a7a7a;font-weight:600;min-height:44px;padding:0 16px;font-size:15px;cursor:default}
 .link{background:none;color:var(--sub);font-size:14px;padding:10px 4px;text-decoration:underline;text-underline-offset:3px}
 .done{color:var(--ok);font-size:14px;font-weight:600}
+.card.rest{background:#e8f5ec}
+.rest .when{color:var(--ok);display:flex;align-items:center;gap:10px}
+.rest .when svg{flex:0 0 auto}
+.next{margin-top:14px;padding:16px 20px;border:1px solid var(--line);border-radius:18px}
+.next b{display:block;font-size:17px;font-weight:600;margin:2px 0}
+.next .what{font-size:15px;color:var(--ink);margin-top:6px}
 .row{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);font-size:15px}
 .row small{display:block;color:var(--sub);font-size:13px}
 .row .r{white-space:nowrap;text-align:right}
@@ -185,22 +191,33 @@ function render() {
   var T = Math.min.apply(null, p.map(function (x) { return x.T })), group = p.filter(function (x) { return Math.abs(x.T - T) < 2 * H });
   var early = now < T - 4 * H, late = now > T, pm = new Date(T).getHours() >= 12;
 
-  var card = el("div", "card" + (late ? " late" : ""));
-  card.append(el("p", "lab", (pm ? "Evening" : "Morning") + " meds"));
-  card.append(el("p", "when", early ? day(T) + ", from " + short(T - 4 * H) : late ? "Overdue, was due " + tm(T) : "Give by " + tm(T)));
-  card.append(el("p", "lab", early ? "Due " + tm(T) : late ? day(T) : "Can be given now"));
-  group.forEach(function (x) {
-    var row = el("div", "med"), t = el("div", "t");
-    t.append(el("b", "", x.g), el("span", "", x.dose)); row.append(t);
-    if (early) row.append(el("button", "off", short(T - 4 * H)));
-    else {
+  if (early) {
+    /* nothing to give: say so first, then when the next dose is */
+    var rest = el("div", "card rest"), w = el("p", "when");
+    w.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>';
+    w.append(document.createTextNode("Nothing to give now"));
+    var lg = L.filter(function (e) { return e.type === "Medication" && !e.skipped && /\((AM|PM)\)/.test(e.n) })[0];
+    rest.append(w, el("p", "lab", lg && now - lg.at < 12 * H ? (new Date(lg.at).getHours() >= 12 ? "Evening" : "Morning") + " meds given at " + tm(lg.at) + (lg.by ? " by " + lg.by : "") + "." : "You're all caught up."));
+    A.append(rest);
+    var nx = el("div", "next");
+    nx.append(el("p", "lab", "Next"), el("b", "", (pm ? "Evening" : "Morning") + " meds · " + (/^(Today|Tomorrow)$/.test(day(T)) ? day(T).toLowerCase() : day(T)) + ", from " + short(T - 4 * H)),
+      el("p", "lab", "Due by " + tm(T)), el("p", "what", group.map(function (x) { return x.g + " " + x.dose }).join(" · ")));
+    A.append(nx);
+  } else {
+    var card = el("div", "card" + (late ? " late" : ""));
+    card.append(el("p", "lab", (pm ? "Evening" : "Morning") + " meds"));
+    card.append(el("p", "when", late ? "Overdue, was due " + tm(T) : "Give now, by " + tm(T)));
+    if (late) card.append(el("p", "lab", day(T)));
+    group.forEach(function (x) {
+      var row = el("div", "med"), t = el("div", "t");
+      t.append(el("b", "", x.g), el("span", "", x.dose)); row.append(t);
       var go = el("button", "go", "Given"); go.onclick = function () { add({n: x.n, type: "Medication", at: r15(Date.now())}) };
       var sk = el("button", "link", "Skip"); sk.onclick = function () { if (confirm("Skip " + x.g + " this time?")) add({n: x.n, type: "Medication", at: r15(Math.min(x.T, Date.now())), skipped: 1}) };
-      row.append(sk, go)
-    }
-    card.append(row)
-  });
-  A.append(card);
+      row.append(sk, go);
+      card.append(row)
+    });
+    A.append(card);
+  }
 
   if (undoE && now - undoT < 10 * 60e3) {
     var u = el("p", "note"); u.append(document.createTextNode((undoE.skipped ? "Skipped " : "Marked given: ") + undoE.n.replace(/ \((AM|PM)\)/, "") + " "));
