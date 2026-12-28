@@ -355,6 +355,12 @@ ol.aids .n{flex:0 0 34px;height:34px;border-radius:50%;background:var(--accent);
   <div style="margin:0 0 10px"><label for="syu">Database URL</label><input id="syu" type="url" placeholder="https://your-project-default-rtdb.firebaseio.com" autocomplete="off" autocapitalize="off"></div>
   <div style="margin:0 0 12px"><label for="syc">Family code (8+ characters)</label><input id="syc" autocomplete="off" autocapitalize="off"></div>
   <div class="row" style="align-items:center"><button class="primary" id="sysave" style="flex:0 0 auto">Save &amp; sync</button><button class="quiet" id="sygen" style="flex:0 0 auto">Make a code</button><button class="quiet" id="syoff" style="flex:0 0 auto">Turn off</button><button class="quiet" id="syclose" style="flex:0 0 auto">Close</button></div>
+  <div id="carerbox" style="display:none;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
+    <label for="carerlink">Link for someone looking after Bruce (medication only)</label>
+    <input id="carerlink" readonly>
+    <div class="row" style="align-items:center;margin-top:8px"><button class="primary" id="carercopy" style="flex:0 0 auto">Copy link</button></div>
+    <p class="empty" style="margin-top:8px;font-size:13px">Anyone with this link can see and tick off Bruce's medication, and their ticks show up here. To stop it working after they've finished, make a new family code on every phone.</p>
+  </div>
   <p id="syerr" class="empty" style="color:var(--err);display:none;margin-top:8px"></p>
 </div></div>
 <main>
@@ -1227,7 +1233,11 @@ $("sysave").onclick=function(){
   e.style.display="none";SY={u:u,c:c};try{localStorage.setItem("dogcare_sync",JSON.stringify(SY))}catch(x){}
   $("syncmodal").classList.remove("on");dirty=true;sync()};
 $("syoff").onclick=function(){SY=null;try{localStorage.removeItem("dogcare_sync")}catch(x){}setSy(syLabel());$("syncmodal").classList.remove("on")};
-$("syedit").onclick=function(){$("syerr").style.display="none";$("syu").value=SY?SY.u:"";$("syc").value=SY?SY.c:"";$("syncmodal").classList.add("on")};
+function carerLink(){return SY?"https://nicolewrwong-gif.github.io/bruce-care/carer.html#u="+encodeURIComponent(SY.u)+"&c="+encodeURIComponent(SY.c):""}
+$("syedit").onclick=function(){$("syerr").style.display="none";$("syu").value=SY?SY.u:"";$("syc").value=SY?SY.c:"";$("carerbox").style.display=SY?"":"none";$("carerlink").value=carerLink();$("syncmodal").classList.add("on")};
+$("carerlink").onfocus=function(){this.select()};
+$("carercopy").onclick=function(){var i=$("carerlink"),b=this;i.select();var ok=function(){b.textContent="Copied";setTimeout(function(){b.textContent="Copy link"},2000)};
+  try{navigator.clipboard.writeText(i.value).then(ok,function(){try{document.execCommand("copy");ok()}catch(e){}})}catch(e){try{document.execCommand("copy");ok()}catch(x){}}};
 $("syclose").onclick=function(){$("syncmodal").classList.remove("on")};
 $("syncmodal").onclick=function(ev){if(ev.target===this)this.classList.remove("on")};
 document.addEventListener("keydown",function(ev){if(ev.key==="Escape"){["syncmodal","medmodal","vetmodal","weightmodal"].forEach(function(i){$(i).classList.remove("on")})}});

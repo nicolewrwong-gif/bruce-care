@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bruce meds">
+<title>Bruce's medication</title>
+<style>
+:root{--ink:#111;--sub:#6b6b6b;--line:#ececec;--sun:#f5f5f5;--err:#b3261e;--ok:#1e6b3a}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:460px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 28px) 20px calc(env(safe-area-inset-bottom,0px) + 40px)}
+h1{font-size:28px;line-height:1.1;letter-spacing:-.02em;margin:0 0 4px}
+h2{font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--sub);margin:32px 0 8px}
+p{margin:0}
+.sub{color:var(--sub);font-size:14px}
+.card{background:var(--sun);border-radius:22px;padding:20px;margin-top:20px}
+.card.late{background:#fdecea}
+.when{font-size:24px;font-weight:700;letter-spacing:-.02em;margin:2px 0 2px}
+.late .when,.late .lab{color:var(--err)}
+.lab{font-size:14px;color:var(--sub)}
+.med{display:flex;align-items:center;gap:12px;padding:14px 0;border-top:1px solid rgba(0,0,0,.07)}
+.med:first-of-type{margin-top:12px}
+.med .t{flex:1;min-width:0}
+.med b{display:block;font-size:17px;font-weight:600}
+.med span{font-size:14px;color:var(--sub)}
+button{font:inherit;border:0;cursor:pointer;border-radius:999px;-webkit-tap-highlight-color:transparent}
+.go{background:var(--ink);color:#fff;font-weight:600;min-height:44px;padding:0 20px;font-size:15px}
+.off{background:rgba(0,0,0,.08);color:#7a7a7a;font-weight:600;min-height:44px;padding:0 16px;font-size:15px;cursor:default}
+.link{background:none;color:var(--sub);font-size:14px;padding:10px 4px;text-decoration:underline;text-underline-offset:3px}
+.done{color:var(--ok);font-size:14px;font-weight:600}
+.row{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);font-size:15px}
+.row small{display:block;color:var(--sub);font-size:13px}
+.row .r{white-space:nowrap;text-align:right}
+.wide{width:100%;margin-top:20px;min-height:52px;font-size:16px}
+.note{font-size:13px;color:var(--sub);margin-top:10px}
+.status{font-size:12px;color:var(--sub);margin-top:36px;text-align:center}
+input{font:inherit;width:100%;padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--sun);margin:12px 0}
+.err{color:var(--err);font-size:14px;margin-top:8px}
+</style>
+</head>
+<body>
+<main id="app"><p class="sub">Loading…</p></main>
+<script>
+/* Bruce's medication: a page for whoever is looking after him.
+   It reads and writes the same synced record as the Bruce Care app (Firebase Realtime Database). */
+var GROUPS = [
+  {g: "CBD oil", dose: "0.2 ml"},
+  {g: "Forthyron", dose: "200 mcg, 1 pill"}
+];
+var CHEW = {n: "Flea, tick & worming chewable", dose: "1 chewable", dom: 15};
+var H = 36e5, LT = {Medication: 1, Symptom: 1, Note: 1};
+var cfg = null, doc = null, busy = false, lastOk = 0, err = "", undoE = null, undoT = 0;
+
+function $(s) { return document.querySelector(s) }
+function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e }
+function r15(t) { return Math.round(t / 9e5) * 9e5 }
+function tm(ts) { return new Date(ts).toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"}) }
+function short(ts) { return tm(ts).replace(":00", "") }
+function day(ts) {
+  var d = new Date(ts), n = new Date(), t = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime(), k = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  return k === t ? "Today" : k === t + 864e5 ? "Tomorrow" : d.toLocaleDateString("en-AU", {weekday: "short", day: "numeric", month: "short"})
+}
+function arr(v) { return Array.isArray(v) ? v.filter(Boolean) : v && typeof v === "object" ? Object.keys(v).map(function (k) { return v[k] }) : [] }
+function tk(p, k) { return (p + k).replace(/[.$#\[\]\/]/g, "_") }
+function lkey(e) { return e.n + "|" + e.at + "|" + (e.skipped ? 1 : 0) }
+function iso(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2) }
+
+/* ---------- setup from the link ---------- */
+function loadCfg() {
+  var h = new URLSearchParams(location.hash.slice(1));
+  if (h.get("u") && h.get("c")) {
+    var keep = {}; try { keep = JSON.parse(localStorage.getItem("bruce_carer") || "{}") } catch (e) {}
+    cfg = {u: h.get("u"), c: h.get("c"), name: keep.name || ""};
+    save(); history.replaceState(null, "", location.pathname);
+  } else {
+    try { cfg = JSON.parse(localStorage.getItem("bruce_carer") || "null") } catch (e) {}
+  }
+}
+function save() { try { localStorage.setItem("bruce_carer", JSON.stringify(cfg)) } catch (e) {} }
+function url() { return cfg.u.replace(/\/+$/, "") + "/dogcare/" + encodeURIComponent(cfg.c) + ".json" }
+
+/* ---------- reading the shared record ---------- */
+function log() {
+  var del = (doc && doc.del) || {};
+  return arr(doc && doc.log).filter(function (e) { return LT[e.type] && !(del[tk("l", lkey(e))] && !(e.ct > del[tk("l", lkey(e))])) })
+    .sort(function (a, b) { return b.at - a.at })
+}
+function doseOf(g, fallback) {
+  var td = iso(new Date()), es = arr(doc && doc.meds).filter(function (e) { return e.n && e.n.toLowerCase() === g.toLowerCase() && (!e.d || e.d <= td) })
+    .sort(function (a, b) { return (a.d || "") < (b.d || "") ? -1 : (a.d || "") > (b.d || "") ? 1 : a.id - b.id });
+  return es.length && es[es.length - 1].dose ? es[es.length - 1].dose : fallback
+}
+/* Same rule as the app: the next dose is 12 hours after the last one given (another 12 for each skip since),
+   alternating morning and evening. It can be given from 4 hours before. */
+function nextOf(G, L) {
+  var names = [G.g + " (AM)", G.g + " (PM)"], ents = L.filter(function (e) { return names.indexOf(e.n) >= 0 }), lg = ents.filter(function (e) { return !e.skipped })[0];
+  if (!lg) {
+    var n = new Date(), am = new Date(n.getFullYear(), n.getMonth(), n.getDate(), 8).getTime(), pm = am + 12 * H;
+    var T = Date.now() < am + 6 * H ? am : Date.now() < pm + 9 * H ? pm : am + 24 * H;
+    return {T: T, slot: new Date(T).getHours() < 12 ? "AM" : "PM"}
+  }
+  var sk = ents.filter(function (e) { return e.skipped && e.at > lg.at }).length, last = /\(AM\)/.test(lg.n) ? "AM" : "PM";
+  return {T: lg.at + 12 * H * (sk + 1), slot: (sk + 1) % 2 ? (last === "AM" ? "PM" : "AM") : last}
+}
+function plan() {
+  var L = log(), due = [];
+  GROUPS.forEach(function (G) { var x = nextOf(G, L); due.push({g: G.g, n: G.g + " (" + x.slot + ")", dose: doseOf(G.g, G.dose), T: x.T, slot: x.slot}) });
+  return due
+}
+function chewDue(L) {
+  var l = L.filter(function (e) { return e.n === CHEW.n })[0], n = new Date(), d;
+  if (!l) d = new Date(n.getFullYear(), n.getMonth(), CHEW.dom); else { var a = new Date(l.at); d = new Date(a.getFullYear(), a.getMonth() + 1, CHEW.dom) }
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 9).getTime()
+}
+function given(n, since) { return log().filter(function (e) { return e.n === n && !e.skipped && e.at >= since })[0] }
+
+/* ---------- writing: add to the shared record ---------- */
+function sync(change) {
+  if (busy) return Promise.resolve();
+  busy = true; err = "";
+  return fetch(url(), {cache: "no-store"}).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json() })
+    .then(function (d) {
+      doc = d || {};
+      if (!change) return;
+      change(doc);
+      doc.log = arr(doc.log).sort(function (a, b) { return b.at - a.at }).slice(0, 4000);
+      doc.rev = Date.now();
+      return fetch(url(), {method: "PUT", body: JSON.stringify(doc)}).then(function (p) { if (!p.ok) throw new Error("HTTP " + p.status) })
+    })
+    .then(function () { lastOk = Date.now() })
+    .catch(function (e) { err = "Couldn’t reach the shared record (" + (e.message || "offline") + "). Check the connection and try again." })
+    .then(function () { busy = false; render() })
+}
+function add(entry) {
+  entry.by = cfg.name || "Carer"; entry.ct = Date.now();
+  undoE = entry; undoT = Date.now();
+  return sync(function (d) { var k = lkey(entry); if (!arr(d.log).some(function (e) { return lkey(e) === k })) d.log = arr(d.log).concat([entry]) })
+}
+function undo() {
+  var e = undoE; undoE = null; if (!e) return;
+  sync(function (d) { d.del = d.del || {}; d.del[tk("l", lkey(e))] = Date.now(); d.log = arr(d.log).filter(function (x) { return lkey(x) !== lkey(e) }) })
+}
+
+/* ---------- calendar reminders (iPhone Calendar alerts are reliable; web pages can't notify) ---------- */
+function ics() {
+  var p = plan(), L = log(), ev = [], pad = function (n) { return ("0" + n).slice(-2) };
+  function stamp(t) { var d = new Date(t); return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + "T" + pad(d.getHours()) + pad(d.getMinutes()) + "00" }
+  var base = Math.min.apply(null, p.map(function (x) { return x.T }));
+  for (var k = 0; k < 8; k++) {
+    var t = base + k * 12 * H, pm = new Date(t).getHours() >= 12;
+    var what = p.map(function (x) { return x.g + " " + x.dose }).join(", ");
+    ev.push(["BEGIN:VEVENT", "UID:bruce-" + t + "@bruce-care", "DTSTAMP:" + stamp(Date.now()), "DTSTART:" + stamp(t), "DURATION:PT15M",
+      "SUMMARY:Bruce: " + (pm ? "evening" : "morning") + " meds", "DESCRIPTION:" + what + ". Tick it off on the Bruce meds page.",
+      "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Bruce: " + what, "TRIGGER:PT0M", "END:VALARM",
+      "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Bruce: reminder, " + what, "TRIGGER:PT1H", "END:VALARM", "END:VEVENT"].join("\r\n"))
+  }
+  var cd = chewDue(L);
+  if (cd < base + 4 * 864e5) ev.push(["BEGIN:VEVENT", "UID:bruce-chew-" + cd + "@bruce-care", "DTSTAMP:" + stamp(Date.now()), "DTSTART:" + stamp(Math.max(cd, Date.now() + H)), "DURATION:PT15M",
+    "SUMMARY:Bruce: " + CHEW.n, "DESCRIPTION:" + CHEW.dose, "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Bruce: " + CHEW.n, "TRIGGER:PT0M", "END:VALARM", "END:VEVENT"].join("\r\n"));
+  var text = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Bruce Care//Carer//EN", "CALSCALE:GREGORIAN", "X-WR-CALNAME:Bruce meds"].concat(ev, ["END:VCALENDAR"]).join("\r\n");
+  location.href = "data:text/calendar;charset=utf-8," + encodeURIComponent(text);
+}
+
+/* ---------- page ---------- */
+function render() {
+  var A = $("#app"); A.textContent = "";
+  if (!cfg) {
+    A.append(el("h1", "", "Bruce's medication"), el("p", "sub", "Open the link Bruce's owner sent you to set this up."));
+    return
+  }
+  if (!cfg.name) {
+    A.append(el("h1", "", "Hi! Who's looking after Bruce?"), el("p", "sub", "Your name is shown to Bruce's owner next to each dose you tick off."));
+    var i = el("input"); i.placeholder = "Your name"; i.autocomplete = "given-name";
+    var b = el("button", "go wide", "Continue"); b.onclick = function () { if (i.value.trim()) { cfg.name = i.value.trim(); save(); render() } };
+    i.onkeydown = function (e) { if (e.key === "Enter") b.onclick() };
+    A.append(i, b); setTimeout(function () { i.focus() }, 50); return
+  }
+  A.append(el("h1", "", "Bruce's medication"), el("p", "sub", "Hi " + cfg.name + ". Tap Given when you've given each one."));
+  if (!doc) { A.append(el("p", "sub", busy ? "Loading…" : err || "Loading…")); return }
+  var now = Date.now(), p = plan(), L = log();
+  var T = Math.min.apply(null, p.map(function (x) { return x.T })), group = p.filter(function (x) { return Math.abs(x.T - T) < 2 * H });
+  var early = now < T - 4 * H, late = now > T, pm = new Date(T).getHours() >= 12;
+
+  var card = el("div", "card" + (late ? " late" : ""));
+  card.append(el("p", "lab", (pm ? "Evening" : "Morning") + " meds"));
+  card.append(el("p", "when", early ? day(T) + ", from " + short(T - 4 * H) : late ? "Overdue, was due " + tm(T) : "Give by " + tm(T)));
+  card.append(el("p", "lab", early ? "Due " + tm(T) : late ? day(T) : "Can be given now"));
+  group.forEach(function (x) {
+    var row = el("div", "med"), t = el("div", "t");
+    t.append(el("b", "", x.g), el("span", "", x.dose)); row.append(t);
+    if (early) row.append(el("button", "off", short(T - 4 * H)));
+    else {
+      var go = el("button", "go", "Given"); go.onclick = function () { add({n: x.n, type: "Medication", at: r15(Date.now())}) };
+      var sk = el("button", "link", "Skip"); sk.onclick = function () { if (confirm("Skip " + x.g + " this time?")) add({n: x.n, type: "Medication", at: r15(Math.min(x.T, Date.now())), skipped: 1}) };
+      row.append(sk, go)
+    }
+    card.append(row)
+  });
+  A.append(card);
+
+  if (undoE && now - undoT < 10 * 60e3) {
+    var u = el("p", "note"); u.append(document.createTextNode((undoE.skipped ? "Skipped " : "Marked given: ") + undoE.n.replace(/ \((AM|PM)\)/, "") + " "));
+    var ub = el("button", "link", "Undo"); ub.onclick = undo; u.append(ub); A.append(u)
+  }
+
+  /* monthly chewable, only when it's due or due within the next few days */
+  var cd = chewDue(L);
+  if (cd < now + 4 * 864e5) {
+    var cc = el("div", "card" + (cd < now - 864e5 ? " late" : ""));
+    cc.append(el("p", "lab", "Monthly"), el("p", "when", cd <= now ? "Due now" : "Due " + day(cd)));
+    var r = el("div", "med"), t2 = el("div", "t"); t2.append(el("b", "", CHEW.n), el("span", "", CHEW.dose)); r.append(t2);
+    if (cd <= now) { var g2 = el("button", "go", "Given"); g2.onclick = function () { add({n: CHEW.n, type: "Medication", at: r15(Date.now())}) }; r.append(g2) }
+    cc.append(r); A.append(cc)
+  }
+
+  /* recently given by anyone */
+  var recent = L.filter(function (e) { return e.at > now - 36 * H && e.at <= now + 9e5 && e.type === "Medication" }).slice(0, 6);
+  if (recent.length) {
+    A.append(el("h2", "", "Recently"));
+    recent.forEach(function (e) {
+      var rw = el("div", "row"), a = el("div", "", e.n.replace(/ \((AM|PM)\)/, "")); a.append(el("small", "", e.skipped ? "Skipped" : "Given" + (e.by && e.by !== "auto" ? " by " + e.by : "")));
+      rw.append(a, el("div", "r", day(e.at) + " " + tm(e.at))); A.append(rw)
+    })
+  }
+
+  /* what's coming */
+  A.append(el("h2", "", "Coming up"));
+  var what = p.map(function (x) { return x.g + " " + x.dose }).join(" · ");
+  for (var k = 1; k <= 4; k++) {
+    var t = T + k * 12 * H, rw2 = el("div", "row"), a2 = el("div", "", (new Date(t).getHours() >= 12 ? "Evening" : "Morning") + " meds");
+    a2.append(el("small", "", what)); rw2.append(a2, el("div", "r", day(t) + " " + tm(t))); A.append(rw2)
+  }
+  A.append(el("p", "note", "Times move if a dose is given late: the next one is 12 hours after the last. This page always shows the right time."));
+
+  var cal = el("button", "go wide", "Add reminders to Calendar"); cal.onclick = ics; A.append(cal);
+  A.append(el("p", "note", "Adds the next few days of doses to your iPhone Calendar, with an alert at each time and again an hour later. Tick each one off here."));
+  if (err) A.append(el("p", "err", err));
+  A.append(el("p", "status", busy ? "Syncing…" : lastOk ? "Up to date · " + tm(lastOk) : ""));
+}
+
+loadCfg(); render();
+if (cfg) {
+  sync();
+  setInterval(function () { if (!document.hidden) sync() }, 60e3);
+  setInterval(render, 30e3);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) sync() });
+}
+</script>
+</body>
+</html>
