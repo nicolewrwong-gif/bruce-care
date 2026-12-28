@@ -217,25 +217,6 @@ function render() {
     cc.append(r); A.append(cc)
   }
 
-  /* recently given by anyone */
-  var recent = L.filter(function (e) { return e.at > now - 36 * H && e.at <= now + 9e5 && e.type === "Medication" }).slice(0, 6);
-  if (recent.length) {
-    A.append(el("h2", "", "Recently"));
-    recent.forEach(function (e) {
-      var rw = el("div", "row"), a = el("div", "", e.n.replace(/ \((AM|PM)\)/, "")); a.append(el("small", "", e.skipped ? "Skipped" : "Given" + (e.by && e.by !== "auto" ? " by " + e.by : "")));
-      rw.append(a, el("div", "r", day(e.at) + " " + tm(e.at))); A.append(rw)
-    })
-  }
-
-  /* what's coming */
-  A.append(el("h2", "", "Coming up"));
-  var what = p.map(function (x) { return x.g + " " + x.dose }).join(" · ");
-  for (var k = 1; k <= 4; k++) {
-    var t = T + k * 12 * H, rw2 = el("div", "row"), a2 = el("div", "", (new Date(t).getHours() >= 12 ? "Evening" : "Morning") + " meds");
-    a2.append(el("small", "", what)); rw2.append(a2, el("div", "r", day(t) + " " + tm(t))); A.append(rw2)
-  }
-  A.append(el("p", "note", "Times move if a dose is given late: the next one is 12 hours after the last. This page always shows the right time."));
-
   var cal = el("button", "go wide", "Add reminders to Calendar"); cal.onclick = ics; A.append(cal);
   A.append(el("p", "note", "Adds the next few days of doses to your iPhone Calendar, with an alert at each time and again an hour later. Tick each one off here."));
   if (err) A.append(el("p", "err", err));
