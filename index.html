@@ -1233,7 +1233,7 @@ $("sysave").onclick=function(){
   e.style.display="none";SY={u:u,c:c};try{localStorage.setItem("dogcare_sync",JSON.stringify(SY))}catch(x){}
   $("syncmodal").classList.remove("on");dirty=true;sync()};
 $("syoff").onclick=function(){SY=null;try{localStorage.removeItem("dogcare_sync")}catch(x){}setSy(syLabel());$("syncmodal").classList.remove("on")};
-function carerLink(){return SY?"https://nicolewrwong-gif.github.io/bruce-care/carer.html#u="+encodeURIComponent(SY.u)+"&c="+encodeURIComponent(SY.c):""}
+function carerLink(){if(!SY)return"";var k=btoa(unescape(encodeURIComponent(JSON.stringify({u:SY.u.trim(),c:SY.c.trim()})))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");return"https://nicolewrwong-gif.github.io/bruce-care/carer.html#k="+k}
 $("syedit").onclick=function(){$("syerr").style.display="none";$("syu").value=SY?SY.u:"";$("syc").value=SY?SY.c:"";$("carerbox").style.display=SY?"":"none";$("carerlink").value=carerLink();$("syncmodal").classList.add("on")};
 $("carerlink").onfocus=function(){this.select()};
 $("carercopy").onclick=function(){var i=$("carerlink"),b=this;i.select();var ok=function(){b.textContent="Copied";setTimeout(function(){b.textContent="Copy link"},2000)};

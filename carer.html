@@ -65,7 +65,7 @@ var GROUPS = [
 ];
 var CHEW = {n: "Flea, tick & worming chewable", dose: "1 chewable", dom: 15};
 var H = 36e5, LT = {Medication: 1, Symptom: 1, Note: 1};
-var cfg = null, doc = null, busy = false, lastOk = 0, err = "", undoE = null, undoT = 0;
+var badLink = false, cfg = null, doc = null, busy = false, lastOk = 0, err = "", undoE = null, undoT = 0;
 
 function $(s) { return document.querySelector(s) }
 function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e }
@@ -83,10 +83,13 @@ function iso(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slic
 
 /* ---------- setup from the link ---------- */
 function loadCfg() {
-  var h = new URLSearchParams(location.hash.slice(1));
-  if (h.get("u") && h.get("c")) {
+  var h = new URLSearchParams(location.hash.slice(1)), u = h.get("u"), c = h.get("c");
+  if (h.get("k")) {
+    try { var j = JSON.parse(decodeURIComponent(escape(atob(h.get("k").replace(/-/g, "+").replace(/_/g, "/"))))); u = j.u; c = j.c } catch (e) { u = c = null }
+  }
+  if (u && c) {
     var keep = {}; try { keep = JSON.parse(localStorage.getItem("bruce_carer") || "{}") } catch (e) {}
-    cfg = {u: h.get("u"), c: h.get("c"), name: keep.name || ""};
+    cfg = {u: u.trim(), c: c.trim(), name: keep.name || ""};
     save();
   } else {
     try { cfg = JSON.parse(localStorage.getItem("bruce_carer") || "null") } catch (e) {}
@@ -144,7 +147,11 @@ function sync(change) {
       return fetch(url(), {method: "PUT", body: JSON.stringify(doc)}).then(function (p) { if (!p.ok) throw new Error("HTTP " + p.status) })
     })
     .then(function () { lastOk = Date.now() })
-    .catch(function (e) { err = "Couldn’t reach the shared record (" + (e.message || "offline") + "). Check the connection and try again." })
+    .catch(function (e) {
+      var m = e.message || "offline";
+      if (/HTTP (401|403|404)/.test(m)) { badLink = true; err = "" }
+      else err = "Couldn’t reach the shared record (" + m + "). Check the connection and try again."
+    })
     .then(function () { busy = false; render() })
 }
 function add(entry) {
@@ -175,7 +182,17 @@ function render() {
     A.append(i, b); setTimeout(function () { i.focus() }, 50); return
   }
   A.append(el("h1", "", "Bruce's medication"), el("p", "sub", "Hi " + cfg.name + ". Tap Given when you've given each one."));
-  if (remState && remState !== "on") A.append(remBox());
+  if (badLink) {
+    var host = "?"; try { host = new URL(cfg.u).hostname.split(".")[0] } catch (e) {}
+    var bx = el("div", "card late");
+    bx.append(el("p", "when", "This link doesn't work"), el("p", "sub", "Bruce's record didn't accept it. It was probably cut short when it was sent. Ask for the link again, then paste the whole link here."));
+    var pi = el("input"); pi.placeholder = "Paste the new link"; pi.autocapitalize = "off";
+    var pb = el("button", "go wide", "Use this link"), pe = el("p", "err");
+    pb.onclick = function () { var m = /#(.*)$/.exec(pi.value.trim()); if (m) { location.hash = m[1]; var nm = cfg.name; loadCfg(); cfg.name = cfg.name || nm; save(); badLink = false; doc = null; render(); sync(); remCheck(); return } pe.textContent = "That doesn't look like the link. Copy the whole link from the message and try again." };
+    bx.append(pi, pb, pe, el("p", "note", "For Bruce's owner: this link points to “" + host + "” with a " + cfg.c.length + "-character family code."));
+    A.append(bx); return
+  }
+  if (remState && remState !== "on" && doc) A.append(remBox());
   if (!doc) { A.append(el("p", "sub", busy ? "Loading…" : err || "Loading…")); return }
   var now = Date.now(), p = plan(), L = log();
   var T = Math.min.apply(null, p.map(function (x) { return x.T })), group = p.filter(function (x) { return Math.abs(x.T - T) < 2 * H });
